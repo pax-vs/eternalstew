@@ -1,0 +1,88 @@
+{
+  "code": "eternalstewpot",
+
+  "class": "BlockEternalStewPot",
+  "entityClass": "BlockEntityEternalStewPot",
+
+  "behaviors": [
+    { "name": "HorizontalOrientable" }
+  ],
+  "shape": {
+    "base": "eternalstew:shapes/block/eternalstewstewpot",
+    "rotateYByType": {
+      "*-north": 0,
+      "*-east": 270,
+      "*-south": 180,
+      "*-west": 90
+    }
+  },
+  "variantgroups": [
+    {
+      "code": "metal",
+      "states": [
+        "bismuthbronze",
+        "blackbronze",
+        "copper",
+        "iron",
+        "meteoriciron",
+        "steel",
+        "tinbronze"
+      ]
+    },
+    { "code": "side", "loadFromProperties": "abstract/horizontalorientation" }
+  ],
+
+  "textures": {
+    "iron": { "base": "game:block/metal/anvil/{metal}" },
+    "iron2": { "base": "game:block/metal/plate/{metal}" },
+    "ceramic": { "base": "game:block/metal/plate/{metal}" },
+    "ashes": { "base": "game:block/clay/oven/ashes" },
+    "gray1": { "base": "game:block/clay/brick/uneven/four/running/gray1" },
+    "gray2": { "base": "game:block/clay/brick/uneven/four/running/gray2" },
+    "gray3": { "base": "game:block/clay/brick/uneven/four/running/gray3" },
+    "gray4": { "base": "game:block/clay/brick/uneven/four/running/gray4" }
+  },
+
+  "attributes": {
+    "handbook": {
+      "groupBy": [ "eternalstewpot-*" ],
+      "extraSections": [
+        { "title": "eternalstew:handbook-pot-title", "text": "eternalstew:handbook-pot-text" }
+      ]
+    },
+    "capacityLitres": 10,
+    "servingCapacity": 0,
+    "storageType": 1,
+    "maxContainerSlotStackSize": 32,
+    "cookingSlotCapacityLitres": 20,
+    "handleCookingContainerInteract": true,
+    "handleLiquidContainerInteract": true,
+    "coolingPerishHours": 48,
+    "liquidContainerProps": {
+      "emptyShapeLoc": "eternalstew:shapes/block/eternalstewstewpot",
+      "opaqueContentShapeLoc": "eternalstew:shapes/block/eternalstewstewpot-contents",
+      "liquidContentShapeLoc": "eternalstew:shapes/block/eternalstewstewpot-contents",
+      "lidShapeLoc": "eternalstew:shapes/block/eternalstewstewpot-lid",
+      "liquidMaxYTranslate": 0.22,
+      "canSeal": true,
+      "lidSound": "game:sounds/block/metaldoor-place"
+    },
+    "displayNameLangCode": "eternalstew:pot-name"
+  },
+
+  "creativeinventory": {
+    "general": [ "*-north" ],
+    "eternalstew": [ "*-north" ]
+  },
+
+  "blockmaterial": "Stone",
+  "maxStackSize": 1,
+  "resistance": 5.0,
+  "flammable": false,
+  "sideOpaque": { "all": false },
+
+  "sounds": {
+    "place": "game:block/anvil",
+    "break": "game:block/ceramicbreak"
+  }
+}

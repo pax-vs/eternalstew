@@ -1,0 +1,500 @@
+{
+  "version": 1,
+  "description": "Default Eternal Stew ingredient rules. User overrides belong in ModConfig/eternalstew_ingredient_rules.json.",
+  "rules": [
+
+    {
+      "id": "fruit-generic",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.generic",
+      "codes": [ ]
+    },
+    {
+      "id": "grain-generic",
+      "accept": true,
+      "broadCategory": "grain",
+      "visualToken": "grain.generic",
+      "codes": ["bread-cassava-*", "insect-grub", "insect-termite", "insect-termite-stick"]
+    },
+    {
+      "id": "vegetable-generic",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.generic",
+      "codes": [ ]
+    },
+    {
+      "id": "egg-basic",
+      "accept": true,
+      "broadCategory": "egg",
+      "visualToken": "egg.basic",
+      "codes": ["egg-*"]
+    },
+    {
+      "id": "cheese-blue",
+      "accept": true,
+      "broadCategory": "cheese",
+      "visualToken": "cheese.blue",
+      "codes": ["cheese-blue-1slice"]
+    },
+    {
+      "id": "cheese-cheddar",
+      "accept": true,
+      "broadCategory": "cheese",
+      "visualToken": "cheese.cheddar",
+      "codes": ["cheese-cheddar-1slice"]
+    },
+    {
+      "id": "meat-red",
+      "accept": true,
+      "broadCategory": "meat",
+      "visualToken": "meat.red",
+      "codes": [
+        "redmeat-*",
+        "baconbaconbacon:bacon-*",
+        "baconbaconbacon:baconwrappedmeat-redmeat-*",
+        "butchering:primemeat-*",
+        "butchering:sausage-*",
+        "butchering:smoked-*-redmeat",
+        "butchering:smoked-*-primemeat"
+      ]
+    },
+    {
+      "id": "meat-bushmeat",
+      "accept": true,
+      "broadCategory": "meat",
+      "visualToken": "meat.bushmeat",
+      "codes": [
+        "*bushmeat*",
+        "baconbaconbacon:baconwrappedmeat-bushmeat-*",
+        "butchering:smoked-*-bushmeat",
+        "butchering:offal-*"
+      ]
+    },
+    {
+      "id": "meat-fish",
+      "accept": true,
+      "broadCategory": "meat",
+      "visualToken": "meat.fish",
+      "codes": [
+        "fish-*",
+        "fat",
+        "fat-rendered",
+        "butchering:smoked-*-fish"
+      ]
+    },
+    {
+      "id": "meat-poultry",
+      "accept": true,
+      "broadCategory": "meat",
+      "visualToken": "meat.poultry",
+      "codes": [
+        "poultry-*",
+        "baconbaconbacon:baconwrappedmeat-poultry-*"
+      ]
+    },
+    {
+      "id": "grain-flax",
+      "accept": true,
+      "broadCategory": "grain",
+      "visualToken": "grain.flax",
+      "codes": ["grain-flax", "bread-flax-*"]
+    },
+    {
+      "id": "grain-millet",
+      "accept": true,
+      "broadCategory": "grain",
+      "visualToken": "grain.millet",
+      "codes": ["grain-millet"]
+    },
+    {
+      "id": "grain-rye",
+      "accept": true,
+      "broadCategory": "grain",
+      "visualToken": "grain.rye",
+      "codes": ["grain-rye", "bread-rye-*"]
+    },
+    {
+      "id": "grain-spelt",
+      "accept": true,
+      "broadCategory": "grain",
+      "visualToken": "grain.spelt",
+      "codes": ["grain-spelt", "bread-spelt-*"]
+    },
+    {
+      "id": "grain-rice",
+      "accept": true,
+      "broadCategory": "grain",
+      "visualToken": "grain.rice",
+      "codes": ["grain-rice", "bread-rice-*"]
+    },
+    {
+      "id": "grain-amaranth",
+      "accept": true,
+      "broadCategory": "grain",
+      "visualToken": "grain.amaranth",
+      "codes": ["grain-amaranth", "bread-amaranth-*"]
+    },
+    {
+      "id": "grain-sunflower",
+      "accept": true,
+      "broadCategory": "grain",
+      "visualToken": "grain.sunflower",
+      "codes": ["grain-sunflower", "bread-sunflower-*"]
+    },
+    {
+      "id": "vegetable-carrot",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.carrot",
+      "codes": ["vegetable-carrot", "pickledvegetable-carrot"]
+    },
+    {
+      "id": "vegetable-parsnip",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.parsnip",
+      "codes": ["vegetable-parsnip", "pickledvegetable-parsnip", "spice-licorice-raw", "vegetable-bambooshoot"]
+    },
+    {
+      "id": "vegetable-turnip",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.turnip",
+      "codes": ["vegetable-turnip", "pickledvegetable-turnip"]
+    },
+    {
+      "id": "vegetable-onion",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.onion",
+      "codes": ["vegetable-onion", "pickledvegetable-onion"]
+    },
+    {
+      "id": "vegetable-cabbage",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.cabbage",
+      "codes": ["vegetable-cabbage", "pickledvegetable-cabbage"]
+    },
+    {
+      "id": "vegetable-pumpkin",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.pumpkin",
+      "codes": ["vegetable-pumpkin", "pickledvegetable-pumpkin", "pumpkin-fruit-*"]
+    },
+    {
+      "id": "vegetable-pepper",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.pepper",
+      "codes": ["vegetable-bellpepper*", "pickledvegetable-bellpepper*"]
+    },
+    {
+      "id": "vegetable-cassava",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.cassava",
+      "codes": ["vegetable-cassava"]
+    },
+    {
+      "id": "vegetable-soybean",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.soybean",
+      "codes": ["legume-soybean", "pickledlegume-soybean"]
+    },
+    {
+      "id": "vegetable-peanut",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.peanut",
+      "codes": ["legume-peanut"]
+    },
+    {
+      "id": "vegetable-walnut",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.walnut",
+      "codes": ["treeseed-walnut"]
+    },
+    {
+      "id": "vegetable-mushroom-group2",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.mushroom.group2",
+      "codes": ["mushroom-flyagaric-normal"]
+    },
+    {
+      "id": "vegetable-mushroom-group3",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.mushroom.group3",
+      "codes": [
+        "mushroom-almondmushroom-normal",
+        "mushroom-bitterbolete-normal",
+        "mushroom-blacktrumpet-normal",
+        "mushroom-chanterelle-normal",
+        "mushroom-chickenofthewoods-normal-north",
+        "mushroom-commonmorel-normal",
+        "mushroom-devilstooth-normal",
+        "mushroom-devilbolete-normal",
+        "mushroom-dryadsaddle-normal-north",
+        "mushroom-elfinsaddle-normal",
+        "mushroom-golddropmilkcap-normal",
+        "mushroom-greencrackedrussula-normal",
+        "mushroom-indigomilkcap-normal",
+        "mushroom-jackolantern-normal",
+        "mushroom-kingbolete-normal",
+        "mushroom-lobster-normal",
+        "mushroom-orangeoakbolete-normal",
+        "mushroom-redwinecap-normal",
+        "mushroom-saffronmilkcap-normal",
+        "mushroom-violetwebcap-normal"
+      ]
+    },
+    {
+      "id": "vegetable-mushroom-group7",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.mushroom.group7",
+      "codes": [
+        "mushroom-fieldmushroom-normal",
+        "mushroom-beardedtooth-normal-north",
+        "mushroom-deathcap-normal",
+        "mushroom-earthball-normal",
+        "mushroom-paddystraw-normal",
+        "mushroom-pinkoyster-normal-north",
+        "mushroom-puffball-normal",
+        "mushroom-tinderhoof-normal-north",
+        "mushroom-whiteoyster-normal-north",
+        "mushroom-reishi-normal-north",
+        "mushroom-funeralbell-normal-north",
+        "mushroom-deerear-normal-north",
+        "mushroom-livermushroom-normal-north",
+        "mushroom-pinkbonnet-normal-north",
+        "mushroom-shiitake-normal-north",
+        "mushroom-witchhat-normal"
+      ]
+    },
+    {
+      "id": "vegetable-olive",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.olive",
+      "codes": ["vegetable-olive", "pickledvegetable-olive"]
+    },
+    {
+      "id": "vegetable-fennel",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.fennel",
+      "codes": ["vegetable-fennel", "pickledvegetable-fennel"]
+    },
+    {
+      "id": "fruit-blueberry",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.blueberry",
+      "codes": ["fruit-blueberry"]
+    },
+    {
+      "id": "fruit-saguaro",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.saguaro",
+      "codes": ["fruit-saguaro"]
+    },
+    {
+      "id": "fruit-cranberry",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.cranberry",
+      "codes": ["fruit-cranberry"]
+    },
+    {
+      "id": "fruit-whitecurrant",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.whitecurrant",
+      "codes": ["fruit-whitecurrant"]
+    },
+    {
+      "id": "fruit-blackcurrant",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.blackcurrant",
+      "codes": ["fruit-blackcurrant"]
+    },
+    {
+      "id": "fruit-redcurrant",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.redcurrant",
+      "codes": ["fruit-redcurrant"]
+    },
+    {
+      "id": "fruit-pineapple",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.pineapple",
+      "codes": ["fruit-pineapple"]
+    },
+    {
+      "id": "fruit-redapple",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.redapple",
+      "codes": ["fruit-redapple"]
+    },
+    {
+      "id": "fruit-pinkapple",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.pinkapple",
+      "codes": ["fruit-pinkapple"]
+    },
+    {
+      "id": "fruit-yellowapple",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.yellowapple",
+      "codes": ["fruit-yellowapple"]
+    },
+    {
+      "id": "fruit-cherry",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.cherry",
+      "codes": ["fruit-cherry"]
+    },
+    {
+      "id": "fruit-peach",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.peach",
+      "codes": ["fruit-peach"]
+    },
+    {
+      "id": "fruit-pear",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.pear",
+      "codes": ["fruit-pear"]
+    },
+    {
+      "id": "fruit-orange",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.orange",
+      "codes": ["fruit-orange"]
+    },
+    {
+      "id": "fruit-mango",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.mango",
+      "codes": ["fruit-mango"]
+    },
+    {
+      "id": "fruit-pomegranate",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.pomegranate",
+      "codes": ["fruit-pomegranate"]
+    },
+    {
+      "id": "fruit-lychee",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.lychee",
+      "codes": ["fruit-lychee"]
+    },
+    {
+      "id": "fruit-breadfruit",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.breadfruit",
+      "codes": ["fruit-breadfruit"]
+    },
+    {
+      "id": "topping-honey",
+      "accept": true,
+      "broadCategory": "topping",
+      "visualToken": "topping.honey",
+      "codes": ["honeycomb"]
+    },
+    {
+      "id": "fruit-beautyberry",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.beautyberry",
+      "codes": ["fruit-beautyberry"]
+    },
+    {
+      "id": "fruit-blackberry",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.blackberry",
+      "codes": ["fruit-blackberry"]
+    },
+    {
+      "id": "fruit-cactusfruit",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.cactusfruit",
+      "codes": ["fruit-cactusfruit"]
+    },
+    {
+      "id": "fruit-cloudberry",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.cloudberry",
+      "codes": ["fruit-cloudberry"]
+    },
+    {
+      "id": "fruit-gooseberry",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.gooseberry",
+      "codes": ["fruit-gooseberry"]
+    },
+    {
+      "id": "fruit-guava",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.guava",
+      "codes": ["fruit-guava"]
+    },
+    {
+      "id": "fruit-kumquat",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.kumquat",
+      "codes": ["fruit-kumquat"]
+    },
+    {
+      "id": "fruit-plumnatal",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.plumnatal",
+      "codes": ["fruit-plumnatal"]
+    },
+    {
+      "id": "fruit-raspberry",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.raspberry",
+      "codes": ["fruit-raspberry"]
+    },
+    {
+      "id": "fruit-strawberry",
+      "accept": true,
+      "broadCategory": "fruit",
+      "visualToken": "fruit.strawberry",
+      "codes": ["fruit-strawberry"]
+    }
+  ]
+}

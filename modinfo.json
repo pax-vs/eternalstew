@@ -1,0 +1,10 @@
+{
+  "type": "code",
+  "modid": "eternalstew",
+  "name": "Eternal Stew",
+  "description": "Eternal Stew is built around a simple idea: throw anything in a pot, walk away, and come back to hot food.",
+  "version": "2.0.4",
+  "side": "universal",
+  "authors": [ "Paxus", "unHallowed" ],
+  "contributors": []
+}

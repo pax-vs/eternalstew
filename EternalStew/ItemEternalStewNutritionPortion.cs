@@ -1,0 +1,116 @@
+using System;
+using Vintagestory.API.Client;
+using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
+using Vintagestory.API.Config;
+using Vintagestory.API.Datastructures;
+
+namespace EternalStew
+{
+    public sealed class ItemEternalStewNutritionPortion : Item
+    {
+        public const string ItemCode = "eternalstew:nutritionportion";
+        public const string AttributeKey = "esNutritionPortion";
+        private const string ParticleSourceKey = "esParticleSource";
+        private const float VanillaMealSatietyMultiplier = 1.3f;
+        private const string CulinaryArtilleryModId = "aculinaryartillery";
+        private const string CulinaryArtilleryVanillaMealHelperVersion = "2.0.0-dev.22";
+
+        public override FoodNutritionProperties GetNutritionProperties(IWorldAccessor world, ItemStack itemstack, Entity forEntity)
+        {
+            ITreeAttribute tree = itemstack?.Attributes?.GetTreeAttribute(AttributeKey);
+            if (tree == null) return null;
+
+            EnumFoodCategory category = EsNutrientPoolSet.NormalizeCategory(
+                (EnumFoodCategory)tree.GetInt("category", (int)EnumFoodCategory.Unknown));
+
+            return new FoodNutritionProperties
+            {
+                FoodCategory = category,
+                Satiety = Math.Max(0f, tree.GetFloat("satiety", 0f)) / GetMealSatietyMultiplier(world),
+                Health = tree.GetFloat("health", 0f),
+                Intoxication = tree.GetFloat("intoxication", 0f),
+                Psychedelic = tree.GetFloat("psychedelic", 0f)
+            };
+        }
+
+        internal static float GetMealSatietyMultiplier(IWorldAccessor world)
+        {
+            Mod culinaryArtillery = world?.Api?.ModLoader?.GetMod(CulinaryArtilleryModId);
+            if (culinaryArtillery == null)
+            {
+                return VanillaMealSatietyMultiplier;
+            }
+
+            string version = culinaryArtillery.Info?.Version;
+            if (string.IsNullOrWhiteSpace(version))
+            {
+                // Unknown builds should follow the current ACA evaluator contract.
+                return VanillaMealSatietyMultiplier;
+            }
+
+            // ACA dev.21 and earlier evaluate the item's nutrition directly and
+            // omit the vanilla meal bonus. ACA dev.22+ delegates to BlockMeal's
+            // ingredient helper, which applies the same 1.3 multiplier as vanilla.
+            return GameVersion.IsAtLeastVersion(
+                version,
+                CulinaryArtilleryVanillaMealHelperVersion)
+                    ? VanillaMealSatietyMultiplier
+                    : 1f;
+        }
+
+        public static ItemStack Create(IWorldAccessor world, EsNutrientPool amount)
+        {
+            Item item = world?.GetItem(new AssetLocation(ItemCode));
+            if (item == null || amount == null || amount.IsEmpty) return null;
+
+            ItemStack stack = new ItemStack(item, 1);
+            TreeAttribute tree = new TreeAttribute();
+            tree.SetInt("category", (int)EsNutrientPoolSet.NormalizeCategory(amount.Category));
+            tree.SetFloat("satiety", Math.Max(0f, amount.Satiety));
+            tree.SetFloat("health", amount.Health);
+            tree.SetFloat("intoxication", amount.Intoxication);
+            tree.SetFloat("psychedelic", amount.Psychedelic);
+            stack.Attributes[AttributeKey] = tree;
+            return stack;
+        }
+
+        public static bool TryReadExact(ItemStack stack, out EsNutrientPool amount)
+        {
+            amount = null;
+            ITreeAttribute tree = stack?.Attributes?.GetTreeAttribute(AttributeKey);
+            if (tree == null) return false;
+
+            amount = new EsNutrientPool
+            {
+                Category = EsNutrientPoolSet.NormalizeCategory(
+                    (EnumFoodCategory)tree.GetInt("category", (int)EnumFoodCategory.Unknown)),
+                Satiety = Math.Max(0f, tree.GetFloat("satiety", 0f)),
+                Health = tree.GetFloat("health", 0f),
+                Intoxication = tree.GetFloat("intoxication", 0f),
+                Psychedelic = tree.GetFloat("psychedelic", 0f)
+            };
+            return true;
+        }
+
+        public static void SetParticleSource(ItemStack portion, ItemStack visualSource)
+        {
+            if (portion == null || visualSource == null || visualSource.Collectible == null) return;
+            ItemStack clone = visualSource.Clone();
+            clone.StackSize = 1;
+            EsStewServingMath.StripSpoilageMetadata(clone);
+            portion.Attributes.SetItemstack(ParticleSourceKey, clone);
+        }
+
+        public override int GetRandomColor(ICoreClientAPI capi, ItemStack stack)
+        {
+            ItemStack source = stack?.Attributes?.GetItemstack(ParticleSourceKey);
+            source?.ResolveBlockOrItem(capi?.World);
+            if (source?.Collectible != null && source.Collectible != this)
+            {
+                return source.Collectible.GetRandomColor(capi, source);
+            }
+            return base.GetRandomColor(capi, stack);
+        }
+    }
+}

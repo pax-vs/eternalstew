@@ -1,0 +1,25 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36511.14 d17.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EternalStew", "EternalStew\EternalStew.csproj", "{C1437530-6474-4EB0-92C5-DEEF4B1B4ED5}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{C1437530-6474-4EB0-92C5-DEEF4B1B4ED5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C1437530-6474-4EB0-92C5-DEEF4B1B4ED5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C1437530-6474-4EB0-92C5-DEEF4B1B4ED5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C1437530-6474-4EB0-92C5-DEEF4B1B4ED5}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {B7DC398E-5718-408D-A3DC-ED0C4FCB9B23}
+	EndGlobalSection
+EndGlobal

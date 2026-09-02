@@ -1,0 +1,49 @@
+[
+  {
+    "name": "eternalstew-stove-course-colored",
+    "ingredientPattern": "_S_,BFB",
+    "width": 3,
+    "height": 2,
+    "ingredients": {
+      "S": {
+        "type": "block",
+        "code": "game:brickslabs-{courses}-{color}-down-free",
+        "name": "color",
+        "extraNames": { "courses": "courses" },
+        "extraAllowedVariants": { "courses": [ "four", "eight" ] },
+        "allowedVariants": [ "black", "brown", "cream", "gray", "orange", "red", "tan" ]
+      },
+      "B": { "type": "block", "code": "game:cobblestone-*", "quantity": 4 },
+      "F": { "type": "item", "code": "game:clay-fire", "quantity": 8 }
+    },
+    "output": { "type": "block", "code": "eternalstew:eternalstewstove-{color}-north", "quantity": 1 }
+  },
+  {
+    "name": "eternalstew-stove-fire",
+    "ingredientPattern": "_S_,BFB",
+    "width": 3,
+    "height": 2,
+    "ingredients": {
+      "S": { "type": "block", "code": "game:brickslabs-fire-down-free" },
+      "B": { "type": "block", "code": "game:cobblestone-*", "quantity": 4 },
+      "F": { "type": "item", "code": "game:clay-fire", "quantity": 8 }
+    },
+    "output": { "type": "block", "code": "eternalstew:eternalstewstove-fire-north", "quantity": 1 }
+  },
+  {
+    "name": "eternalstew-pot",
+    "ingredientPattern": "P,M",
+    "width": 1,
+    "height": 2,
+    "ingredients": {
+      "P": { "type": "block", "code": "game:claypot-*-fired" },
+      "M": {
+        "type": "item",
+        "code": "game:metalplate-*",
+        "name": "metal",
+        "allowedVariants": [ "bismuthbronze", "blackbronze", "copper", "iron", "meteoriciron", "steel", "tinbronze" ]
+      }
+    },
+    "output": { "type": "block", "code": "eternalstew:eternalstewpot-{metal}-north", "quantity": 1 }
+  }
+]

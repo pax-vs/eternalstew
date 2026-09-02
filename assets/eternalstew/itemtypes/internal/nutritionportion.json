@@ -1,0 +1,30 @@
+{
+  "code": "nutritionportion",
+  "class": "ItemEternalStewNutritionPortion",
+  "handbook": {
+    "exclude": true
+  },
+  "maxstacksize": 1,
+  "shape": {
+    "base": "game:item/resource/fat"
+  },
+  "texture": {
+    "base": "game:item/resource/fat"
+  },
+  "transitionableProps": [
+    {
+      "type": "Perish",
+      "freshHours": {
+        "avg": 21
+      },
+      "transitionHours": {
+        "avg": 3
+      },
+      "transitionedStack": {
+        "type": "item",
+        "code": "game:rot"
+      },
+      "transitionRatio": 1
+    }
+  ]
+}
