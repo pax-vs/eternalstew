@@ -67,6 +67,8 @@ namespace EternalStew
                 typeof(BlockEntityEternalStewStove)
             );
 
+            EsHydrationCompat.Initialize(api);
+
         }
 
         public override void AssetsLoaded(ICoreAPI api)

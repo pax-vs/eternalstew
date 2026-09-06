@@ -19,6 +19,9 @@ namespace EternalStew
         public EsNutrientPoolSet SolidNutrition { get; } = new EsNutrientPoolSet();
         public EsBrothMixture Broth { get; } = new EsBrothMixture();
         public List<ItemStack> VisualIngredients { get; } = new List<ItemStack>();
+        public bool HasHydrationData { get; set; }
+        public float SolidHydrationMass { get; set; }
+        public float LiquidHydrationMass { get; set; }
 
         public float SolidContentUnits => SolidNutrition.TotalSolidContentUnits;
         public float LiquidLitres => Broth.TotalLitres;
@@ -30,7 +33,9 @@ namespace EternalStew
     {
         public static bool IsCandidate(ItemStack stack)
         {
-            return stack?.Collectible is IBlockMealContainer && !IsEternalStewBowl(stack);
+            return stack?.Collectible is IBlockMealContainer
+                && stack.Collectible is not BlockCrock
+                && !IsEternalStewBowl(stack);
         }
 
         public static bool TryResolve(
@@ -49,6 +54,12 @@ namespace EternalStew
                 return false;
             }
 
+            if (heldStack.Collectible is BlockCrock)
+            {
+                reasonCode = "unsupported-crock";
+                return false;
+            }
+
             if (IsEternalStewBowl(heldStack))
             {
                 reasonCode = "eternal-stew-bowl";
@@ -57,7 +68,10 @@ namespace EternalStew
 
             ItemStack mealStack = heldStack.Clone();
             mealStack.StackSize = 1;
-            EsPreparedMealContribution resolved = new EsPreparedMealContribution();
+            EsPreparedMealContribution resolved = new EsPreparedMealContribution
+            {
+                HasHydrationData = EsHydrationCompat.Enabled
+            };
 
             if (mealStack.Collectible is BlockPie pie)
             {
@@ -356,6 +370,11 @@ namespace EternalStew
                     unitProps?.FoodCategory ?? EnumFoodCategory.Unknown);
                 contribution.SolidNutrition.Get(category).SolidContentUnits += units;
 
+                if (contribution.HasHydrationData)
+                {
+                    contribution.SolidHydrationMass += EsHydrationCompat.GetSourceHydration(content) * units;
+                }
+
                 EsResolvedIngredient visual;
                 try
                 {
@@ -478,6 +497,10 @@ namespace EternalStew
                 }
 
                 contribution.Broth.AddNutritionMass(content, litres, nutritionMass);
+                if (contribution.HasHydrationData)
+                {
+                    contribution.LiquidHydrationMass += EsHydrationCompat.GetSourceHydration(content) * litres;
+                }
             }
 
             return true;

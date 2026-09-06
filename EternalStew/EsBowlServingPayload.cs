@@ -7,7 +7,7 @@ namespace EternalStew
     public sealed class EsBowlServingPayload
     {
         public const string AttributeKey = "esServingPayload";
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
         private const int MinimumSupportedVersion = 1;
         private const int MaxVisualEntries = 16;
         private const int MaxBrothComponents = 64;
@@ -17,11 +17,17 @@ namespace EternalStew
         public EsNutrientPoolSet SolidNutrition { get; private set; } = new EsNutrientPoolSet();
         public EsBrothMixture Broth { get; private set; } = new EsBrothMixture();
         public ItemStack[] VisualCatalog { get; private set; } = Array.Empty<ItemStack>();
+        public bool HasHydrationData { get; private set; }
+        public float SolidHydrationMass { get; private set; }
+        public float LiquidHydrationMass { get; private set; }
         public bool IsStarterBroth { get; private set; }
         public float StarterMaturityHours { get; private set; }
 
         public float SolidContentUnits => SolidNutrition?.TotalSolidContentUnits ?? 0f;
         public float LiquidLitres => Broth?.TotalLitres ?? 0f;
+        public float TotalHydrationMass => HasHydrationData
+            ? FiniteOrZero(SolidHydrationMass + LiquidHydrationMass)
+            : 0f;
 
         public EsNutrientPoolSet TotalNutrition
         {
@@ -46,13 +52,19 @@ namespace EternalStew
             EsBrothMixture broth,
             ItemStack[] visualCatalog,
             bool isStarterBroth = false,
-            float starterMaturityHours = 0f)
+            float starterMaturityHours = 0f,
+            float solidHydrationMass = 0f,
+            float liquidHydrationMass = 0f,
+            bool hasHydrationData = false)
         {
             SolidNutrition = solidNutrition?.Clone() ?? new EsNutrientPoolSet();
             Broth = broth?.Clone() ?? new EsBrothMixture();
             VisualCatalog = EsStewServingMath.CloneStacks(visualCatalog);
             IsStarterBroth = isStarterBroth;
             StarterMaturityHours = isStarterBroth ? Math.Max(0f, starterMaturityHours) : 0f;
+            HasHydrationData = hasHydrationData;
+            SolidHydrationMass = hasHydrationData ? FiniteOrZero(solidHydrationMass) : 0f;
+            LiquidHydrationMass = hasHydrationData ? FiniteOrZero(liquidHydrationMass) : 0f;
         }
 
         public EsBowlServingPayload Clone()
@@ -62,7 +74,10 @@ namespace EternalStew
                 Broth,
                 VisualCatalog,
                 IsStarterBroth,
-                StarterMaturityHours)
+                StarterMaturityHours,
+                SolidHydrationMass,
+                LiquidHydrationMass,
+                HasHydrationData)
             {
                 Version = Version
             };
@@ -78,7 +93,10 @@ namespace EternalStew
                 Broth?.Scaled(factor),
                 EsStewServingMath.ScaleVisualCatalog(VisualCatalog, factor),
                 preserveStarter,
-                preserveStarter ? StarterMaturityHours : 0f)
+                preserveStarter ? StarterMaturityHours : 0f,
+                SolidHydrationMass * factor,
+                LiquidHydrationMass * factor,
+                HasHydrationData)
             {
                 Version = Version
             };
@@ -88,6 +106,7 @@ namespace EternalStew
             EsBowlServingPayload existing,
             EsBowlServingPayload addition)
         {
+            bool hadExisting = existing != null;
             EsBowlServingPayload merged = existing?.Clone() ?? new EsBowlServingPayload();
             if (addition == null) return merged;
 
@@ -100,6 +119,18 @@ namespace EternalStew
                 merged.VisualCatalog,
                 addition.VisualCatalog,
                 MaxVisualEntries);
+            if (!hadExisting)
+            {
+                merged.HasHydrationData = addition.HasHydrationData;
+                merged.SolidHydrationMass = addition.SolidHydrationMass;
+                merged.LiquidHydrationMass = addition.LiquidHydrationMass;
+            }
+            else
+            {
+                merged.HasHydrationData = merged.HasHydrationData && addition.HasHydrationData;
+                merged.SolidHydrationMass = FiniteOrZero(merged.SolidHydrationMass + addition.SolidHydrationMass);
+                merged.LiquidHydrationMass = FiniteOrZero(merged.LiquidHydrationMass + addition.LiquidHydrationMass);
+            }
             merged.IsStarterBroth = false;
             merged.StarterMaturityHours = 0f;
             return merged;
@@ -136,6 +167,12 @@ namespace EternalStew
             if (!float.IsFinite(StarterMaturityHours) || StarterMaturityHours < 0f)
             {
                 reasonCode = "invalid-starter-maturity";
+                return false;
+            }
+            if (HasHydrationData
+                && (!float.IsFinite(SolidHydrationMass) || !float.IsFinite(LiquidHydrationMass)))
+            {
+                reasonCode = "invalid-hydration";
                 return false;
             }
             if (IsStarterBroth
@@ -270,6 +307,17 @@ namespace EternalStew
             tree.SetInt("version", CurrentVersion);
             tree.SetBool("starterBroth", IsStarterBroth);
             tree.SetFloat("starterMaturityHours", IsStarterBroth ? StarterMaturityHours : 0f);
+            tree.SetBool("hasHydrationData", HasHydrationData);
+            if (HasHydrationData)
+            {
+                tree.SetFloat("solidHydrationMass", FiniteOrZero(SolidHydrationMass));
+                tree.SetFloat("liquidHydrationMass", FiniteOrZero(LiquidHydrationMass));
+            }
+            else
+            {
+                tree.RemoveAttribute("solidHydrationMass");
+                tree.RemoveAttribute("liquidHydrationMass");
+            }
 
             TreeAttribute solidTree = new TreeAttribute();
             SolidNutrition.WriteToTree(solidTree);
@@ -290,7 +338,7 @@ namespace EternalStew
             int version = tree.GetInt("version", 0);
             if (version < MinimumSupportedVersion || version > CurrentVersion) return null;
             bool isStarterBroth = version >= 2 && tree.GetBool("starterBroth", false);
-            return new EsBowlServingPayload
+            EsBowlServingPayload payload = new EsBowlServingPayload
             {
                 Version = version,
                 SolidNutrition = EsNutrientPoolSet.ReadFromTree(tree.GetTreeAttribute("solidNutrition")),
@@ -301,8 +349,29 @@ namespace EternalStew
                 IsStarterBroth = isStarterBroth,
                 StarterMaturityHours = isStarterBroth
                     ? Math.Max(0f, tree.GetFloat("starterMaturityHours", 0f))
+                    : 0f,
+                HasHydrationData = version >= 3 && tree.GetBool("hasHydrationData", false),
+                SolidHydrationMass = version >= 3
+                    ? FiniteOrZero(tree.GetFloat("solidHydrationMass", 0f))
+                    : 0f,
+                LiquidHydrationMass = version >= 3
+                    ? FiniteOrZero(tree.GetFloat("liquidHydrationMass", 0f))
                     : 0f
             };
+
+            if (!payload.HasHydrationData && EsHydrationCompat.Enabled)
+            {
+                payload.SolidHydrationMass = EsHydrationCompat.CalculateSolidHydration(payload.VisualCatalog);
+                payload.LiquidHydrationMass = EsHydrationCompat.CalculateLiquidHydration(payload.Broth);
+                payload.HasHydrationData = true;
+            }
+
+            return payload;
+        }
+
+        private static float FiniteOrZero(float value)
+        {
+            return float.IsFinite(value) ? value : 0f;
         }
 
         public static EsBowlServingPayload FromAttributes(ItemStack stack, IWorldAccessor world)

@@ -179,7 +179,6 @@ namespace EternalStew
             Stew = new EsStewData();
             Stew.ReadFromTree(dataTree ?? new TreeAttribute(), worldForResolving);
             ReadPendingIngredients(tree.GetTreeAttribute(PendingIngredientsTreeKey), worldForResolving);
-
             RecalculatePendingSimmerTime();
             stewMeshDirty = true;
             stewMesh = null;
@@ -253,6 +252,7 @@ namespace EternalStew
             dsc.AppendLine(EsLang.Get(
                 "eternalstew:blockinfo-pot-broth",
                 Stew.BaseLiquidLitres.ToString("0.##")));
+            EsHydrationCompat.AppendPotHydration(dsc, Stew.TotalHydrationMass);
             float ageHours = Stew.WarmAgeHours + Stew.CoolingHours;
             float ageDays = ageHours / 24f;
             dsc.AppendLine(EsLang.Get("eternalstew:blockinfo-pot-age", ageDays.ToString("0.##")));
@@ -287,12 +287,6 @@ namespace EternalStew
 
             float bowlTarget = Math.Max(1f, EsConfig.Current?.BowlSatietyTarget ?? 600f);
             float serveableSatiety = BlockEternalStewPot.GetCurrentlyServeableSatiety(Stew);
-            if (Stew.TotalSatietyMass - serveableSatiety > 0.1f)
-            {
-                dsc.AppendLine(EsLang.Get(
-                    "eternalstew:blockinfo-pot-currently-serveable",
-                    serveableSatiety.ToString("0.##")));
-            }
             float estBowls = serveableSatiety > 0f ? serveableSatiety / bowlTarget : 0f;
             dsc.AppendLine(EsLang.Get(
                 "eternalstew:blockinfo-pot-bowls-remaining",

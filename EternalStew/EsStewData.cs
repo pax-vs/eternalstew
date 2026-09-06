@@ -24,10 +24,13 @@ namespace EternalStew
     public class EsStewData
     {
         public const string AttributeKey = "esStew";
-        private const int CurrentSchemaVersion = 4;
+        private const int CurrentSchemaVersion = 5;
         private const string NutrientPoolsKey = "nutrientPools";
         private const string VisualIngredientsKey = "visualIngredients";
         private const string BrothMixtureKey = "brothMixture";
+        private const string HasHydrationDataKey = "hasHydrationData";
+        private const string SolidHydrationMassKey = "solidHydrationMass";
+        private const string LiquidHydrationMassKey = "liquidHydrationMass";
         private const string LegacyServingContentsKey = "servingContents";
         private const string PortionKey = "es_portion";
 
@@ -37,6 +40,9 @@ namespace EternalStew
         public EsNutrientPoolSet NutrientPools { get; set; } = new EsNutrientPoolSet();
         public ItemStack[] VisualIngredients { get; set; } = Array.Empty<ItemStack>();
         public EsBrothMixture BrothMixture { get; set; } = new EsBrothMixture();
+        public bool HasHydrationData { get; set; }
+        public float SolidHydrationMass { get; set; }
+        public float LiquidHydrationMass { get; set; }
         public float SimmerTimeSeconds { get; set; }
         public float RequiredSimmerTimeSeconds { get; set; } = 10f;
         public float WarmAgeHours { get; set; }
@@ -64,6 +70,9 @@ namespace EternalStew
             + (BrothMixture?.TotalNutrition.TotalHealth ?? 0f);
         public float TotalSolidContentUnits => Math.Max(0f, NutrientPools?.TotalSolidContentUnits ?? 0f);
         public float TotalIngredientUnits => TotalSolidContentUnits;
+        public float TotalHydrationMass => HasHydrationData
+            ? FiniteOrZero(SolidHydrationMass + LiquidHydrationMass)
+            : 0f;
         public bool IsCooking => State == EsStewState.Simmering;
         public bool IsKeptWarm => State == EsStewState.KeptWarm;
         public bool IsCooling => State == EsStewState.Cooling;
@@ -76,6 +85,9 @@ namespace EternalStew
                 NutrientPools = NutrientPools?.Clone() ?? new EsNutrientPoolSet(),
                 VisualIngredients = EsStewServingMath.CloneStacks(VisualIngredients),
                 BrothMixture = BrothMixture?.Clone() ?? new EsBrothMixture(),
+                HasHydrationData = HasHydrationData,
+                SolidHydrationMass = SolidHydrationMass,
+                LiquidHydrationMass = LiquidHydrationMass,
                 SimmerTimeSeconds = SimmerTimeSeconds,
                 RequiredSimmerTimeSeconds = RequiredSimmerTimeSeconds,
                 WarmAgeHours = WarmAgeHours,
@@ -99,6 +111,9 @@ namespace EternalStew
             NutrientPools = new EsNutrientPoolSet();
             VisualIngredients = Array.Empty<ItemStack>();
             BrothMixture = new EsBrothMixture();
+            HasHydrationData = false;
+            SolidHydrationMass = 0f;
+            LiquidHydrationMass = 0f;
             SimmerTimeSeconds = 0f;
             RequiredSimmerTimeSeconds = 10f;
             WarmAgeHours = 0f;
@@ -150,6 +165,7 @@ namespace EternalStew
                 return;
             }
 
+            int schemaVersion = tree.GetInt("schemaVersion", 0);
             StewCode = tree.GetString("stewCode", StewCode);
             float legacyBaseLiquidLitres = Math.Max(0f, tree.GetFloat("baseLiquidLitres2", 0f));
             SimmerTimeSeconds = tree.GetFloat("simmerTime", SimmerTimeSeconds);
@@ -166,6 +182,9 @@ namespace EternalStew
             State = (EsStewState)GameMath.Clamp(tree.GetInt("state2", (int)State), 0, (int)EsStewState.Cooling);
             HasCookedOnce = tree.GetBool("hasCookedOnce", HasCookedOnce);
             CoolingPerishHoursAccum = tree.GetFloat("coolingPerishAccum", CoolingPerishHoursAccum);
+            HasHydrationData = tree.GetBool(HasHydrationDataKey, false);
+            SolidHydrationMass = FiniteOrZero(tree.GetFloat(SolidHydrationMassKey, 0f));
+            LiquidHydrationMass = FiniteOrZero(tree.GetFloat(LiquidHydrationMassKey, 0f));
 
             ITreeAttribute brothTree = tree.GetTreeAttribute(BrothMixtureKey);
             BrothMixture = brothTree != null
@@ -197,6 +216,14 @@ namespace EternalStew
             NutrientPools ??= new EsNutrientPoolSet();
             VisualIngredients ??= Array.Empty<ItemStack>();
             BrothMixture ??= new EsBrothMixture();
+
+            if ((!HasHydrationData || schemaVersion < CurrentSchemaVersion)
+                && EsHydrationCompat.Enabled)
+            {
+                SolidHydrationMass = EsHydrationCompat.CalculateSolidHydration(VisualIngredients);
+                LiquidHydrationMass = EsHydrationCompat.CalculateLiquidHydration(BrothMixture);
+                HasHydrationData = true;
+            }
         }
 
         public void WriteToTree(ITreeAttribute tree)
@@ -220,6 +247,17 @@ namespace EternalStew
             tree.SetInt("state2", (int)State);
             tree.SetBool("hasCookedOnce", HasCookedOnce);
             tree.SetFloat("coolingPerishAccum", CoolingPerishHoursAccum);
+            tree.SetBool(HasHydrationDataKey, HasHydrationData);
+            if (HasHydrationData)
+            {
+                tree.SetFloat(SolidHydrationMassKey, FiniteOrZero(SolidHydrationMass));
+                tree.SetFloat(LiquidHydrationMassKey, FiniteOrZero(LiquidHydrationMass));
+            }
+            else
+            {
+                tree.RemoveAttribute(SolidHydrationMassKey);
+                tree.RemoveAttribute(LiquidHydrationMassKey);
+            }
 
             TreeAttribute poolsTree = new TreeAttribute();
             (NutrientPools ?? new EsNutrientPoolSet()).WriteToTree(poolsTree);
@@ -250,8 +288,21 @@ namespace EternalStew
             BrothMixture ??= new EsBrothMixture();
             EsStewState previousState = State;
             float unitsBefore = TotalSolidContentUnits;
+            float liquidLitresBefore = BaseLiquidLitres;
             NutrientPools.Subtract(allocation);
             ScaleVisualsToRemainingUnits(unitsBefore);
+
+            if (HasHydrationData)
+            {
+                float solidFraction = unitsBefore > LiquidEpsilon
+                    ? Math.Min(1f, Math.Max(0f, allocation.TotalSolidContentUnits / unitsBefore))
+                    : 0f;
+                float liquidFraction = liquidLitresBefore > LiquidEpsilon
+                    ? Math.Min(1f, Math.Max(0f, brothLitres / liquidLitresBefore))
+                    : 0f;
+                SolidHydrationMass = FiniteOrZero(SolidHydrationMass * (1f - solidFraction));
+                LiquidHydrationMass = FiniteOrZero(LiquidHydrationMass * (1f - liquidFraction));
+            }
 
             BrothMixture.RemoveLitres(Math.Max(0f, brothLitres));
 
@@ -259,6 +310,7 @@ namespace EternalStew
             {
                 NutrientPools = new EsNutrientPoolSet();
                 VisualIngredients = Array.Empty<ItemStack>();
+                SolidHydrationMass = 0f;
                 if (HasCookedOnce && HasNutritiousBroth)
                 {
                     State = previousState == EsStewState.Cooling || !IsHot
@@ -281,6 +333,11 @@ namespace EternalStew
             else
             {
                 HasBaseLiquid = BaseLiquidLitres > LiquidEpsilon || HasServings;
+            }
+
+            if (BaseLiquidLitres <= LiquidEpsilon)
+            {
+                LiquidHydrationMass = 0f;
             }
         }
 
@@ -307,6 +364,36 @@ namespace EternalStew
             }
         }
 
+        public void AddHydrationContribution(float solidHydration, float liquidHydration)
+        {
+            HasHydrationData = true;
+            SolidHydrationMass = FiniteOrZero(SolidHydrationMass + FiniteOrZero(solidHydration));
+            LiquidHydrationMass = FiniteOrZero(LiquidHydrationMass + FiniteOrZero(liquidHydration));
+        }
+
+        public void InvalidateHydrationData()
+        {
+            HasHydrationData = false;
+            SolidHydrationMass = 0f;
+            LiquidHydrationMass = 0f;
+        }
+
+        public float PreviewSolidHydration(float solidContentUnits)
+        {
+            float availableUnits = TotalSolidContentUnits;
+            if (!HasHydrationData || availableUnits <= LiquidEpsilon) return 0f;
+            float fraction = Math.Min(1f, Math.Max(0f, solidContentUnits / availableUnits));
+            return FiniteOrZero(SolidHydrationMass * fraction);
+        }
+
+        public float PreviewLiquidHydration(float liquidLitres)
+        {
+            float availableLitres = BaseLiquidLitres;
+            if (!HasHydrationData || availableLitres <= LiquidEpsilon) return 0f;
+            float fraction = Math.Min(1f, Math.Max(0f, liquidLitres / availableLitres));
+            return FiniteOrZero(LiquidHydrationMass * fraction);
+        }
+
         public bool ApplyPerishedSolidContentUnits(float solidContentUnits)
         {
             float availableUnits = TotalSolidContentUnits;
@@ -315,11 +402,16 @@ namespace EternalStew
             EsStewState previousState = State;
             float fraction = Math.Min(1f, solidContentUnits / availableUnits);
             NutrientPools.RemoveFraction(fraction);
+            if (HasHydrationData)
+            {
+                SolidHydrationMass = FiniteOrZero(SolidHydrationMass * (1f - fraction));
+            }
             ScaleVisualsToRemainingUnits(availableUnits);
             if (!HasServings)
             {
                 NutrientPools = new EsNutrientPoolSet();
                 VisualIngredients = Array.Empty<ItemStack>();
+                SolidHydrationMass = 0f;
                 if (HasCookedOnce && HasNutritiousBroth)
                 {
                     State = previousState == EsStewState.Cooling || !IsHot
@@ -333,6 +425,11 @@ namespace EternalStew
                 HasBaseLiquid = BaseLiquidLitres > LiquidEpsilon;
             }
             return true;
+        }
+
+        private static float FiniteOrZero(float value)
+        {
+            return float.IsFinite(value) ? value : 0f;
         }
 
         public bool ApplyCoolingPerish(float hours, float hoursPerServing)

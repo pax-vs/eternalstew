@@ -27,7 +27,6 @@
   "eternalstew:blockinfo-pot-ingredients-added": "已添加食材数：{0}",
   "eternalstew:blockinfo-pot-simmer": "炖煮中：{0}/{1}秒",
   "eternalstew:blockinfo-pot-total-satiety": "总饱食度：{0}",
-  "eternalstew:blockinfo-pot-currently-serveable": "当前可盛出：{0}",
   "eternalstew:blockinfo-pot-bowls-remaining": "剩余碗数：约{0}",
   "eternalstew:blockinfo-pot-kept-warm": "已保温 {0}小时",
   "eternalstew:blockinfo-pot-cooling": "冷却中：累计 {0}小时",

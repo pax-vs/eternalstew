@@ -27,7 +27,6 @@
   "eternalstew:blockinfo-pot-ingredients-added": "Додано інгредієнтів: {0}",
   "eternalstew:blockinfo-pot-simmer": "Томління: {0}/{1} с",
   "eternalstew:blockinfo-pot-total-satiety": "Загальна ситність: {0}",
-  "eternalstew:blockinfo-pot-currently-serveable": "Можна подати: {0}",
   "eternalstew:blockinfo-pot-bowls-remaining": "Залишилось мисок: ~{0}",
   "eternalstew:blockinfo-pot-kept-warm": "Підтримується теплим {0} год",
   "eternalstew:blockinfo-pot-cooling": "Охолодження: накопичено {0} год",

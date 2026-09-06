@@ -96,6 +96,34 @@ namespace EternalStew
                 : ReadVisualDescriptor(bowl) ?? EsVisualSelector.BuildDescriptor(contents, true);
         }
 
+        private Block ResolveContainerBlock(IWorldAccessor world, ItemStack bowl)
+        {
+            EsBowlContainerData container = EsBowlContainerData.FromAttributes(bowl, world);
+            return container?.ResolveMealBlock(world) ?? this;
+        }
+
+        private static ModelTransform ResolveContainerTransform(Block containerBlock, EnumItemRenderTarget target)
+        {
+            if (containerBlock == null) return null;
+            switch (target)
+            {
+                case EnumItemRenderTarget.Gui:
+                    return containerBlock.GuiTransform;
+#pragma warning disable CS0618
+                case EnumItemRenderTarget.HandFp:
+                    return containerBlock.FpHandTransform;
+#pragma warning restore CS0618
+                case EnumItemRenderTarget.HandTp:
+                    return containerBlock.TpHandTransform;
+                case EnumItemRenderTarget.HandTpOff:
+                    return containerBlock.TpOffHandTransform ?? containerBlock.TpHandTransform;
+                case EnumItemRenderTarget.Ground:
+                    return containerBlock.GroundTransform;
+                default:
+                    return null;
+            }
+        }
+
         public override string GetContentNutritionFacts(
             IWorldAccessor world,
             ItemSlot inSlotorFirstSlot,
@@ -190,6 +218,7 @@ namespace EternalStew
             if (descriptor?.HasRenderableContents != true)
             {
                 base.GetHeldItemInfo(inSlot, dsc, world, withDebugInfo);
+                EsHydrationCompat.RewriteBowlHydrationLine(dsc, stacks, servings);
                 return;
             }
 
@@ -208,6 +237,8 @@ namespace EternalStew
                     dsc.Insert(beforeLen + idx, newLine);
                 }
             }
+
+            EsHydrationCompat.RewriteBowlHydrationLine(dsc, stacks, servings);
         }
 
         public override void OnBeforeRender(
@@ -220,10 +251,16 @@ namespace EternalStew
 
             ItemStack[] contents = GetNonEmptyContents(capi.World, itemstack);
             EsVisualDescriptor descriptor = ResolveVisualDescriptor(itemstack, contents);
-            MultiTextureMeshRef meshref = mealMeshBuilder?.GetOrCreateMealInContainerMeshRef(this, descriptor, null);
+            Block containerBlock = ResolveContainerBlock(capi.World, itemstack);
+            MultiTextureMeshRef meshref = mealMeshBuilder?.GetOrCreateMealInContainerMeshRef(containerBlock, descriptor, null);
             if (meshref != null)
             {
                 renderinfo.ModelRef = meshref;
+                ModelTransform transform = ResolveContainerTransform(containerBlock, target);
+                if (transform != null)
+                {
+                    renderinfo.Transform = transform.Clone();
+                }
                 return;
             }
 
@@ -242,7 +279,8 @@ namespace EternalStew
             mealMeshBuilder ??= capi.ModLoader.GetModSystem<EsMealMeshBuilder>(true);
             ItemStack[] contents = GetNonEmptyContents(capi.World, itemstack);
             EsVisualDescriptor descriptor = ResolveVisualDescriptor(itemstack, contents);
-            MeshData mesh = mealMeshBuilder?.GenMealInContainerMesh(this, descriptor, null);
+            Block containerBlock = ResolveContainerBlock(capi.World, itemstack);
+            MeshData mesh = mealMeshBuilder?.GenMealInContainerMesh(containerBlock, descriptor, null);
             return mesh ?? base.GenMesh(slot, targetAtlas, forBlockPos);
         }
 
@@ -262,7 +300,9 @@ namespace EternalStew
             }
 
             return string.Concat(
-                itemstack.Collectible?.Code?.ToShortString() ?? "eternalstew:bowl",
+                ResolveContainerBlock(api.World, itemstack)?.Code?.ToShortString()
+                    ?? itemstack.Collectible?.Code?.ToShortString()
+                    ?? "eternalstew:bowl",
                 "|",
                 descriptor.GetCacheKey()
             );

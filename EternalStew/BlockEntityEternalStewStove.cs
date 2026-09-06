@@ -261,12 +261,45 @@ namespace EternalStew
                 "eternalstew:blockinfo-stove-fuel-items",
                 GetFuelPieceCount(),
                 MaxFuelItems));
-            dsc.AppendLine(EsLang.Get(
-                "eternalstew:blockinfo-stove-fuel-buffer",
-                storedFuelSeconds.ToString("0.#")));
+            float burnRate = Math.Max(FuelEpsilon, ResolveBurnRateMultiplier());
+            IGameCalendar calendar = Api?.World?.Calendar;
+            double calendarSpeed = calendar == null
+                ? 1d
+                : Math.Max(0d, calendar.SpeedOfTime * calendar.CalendarSpeedMul);
+            double inGameSecondsRemaining = storedFuelSeconds / burnRate * calendarSpeed;
+            double inGameHoursRemaining = Math.Ceiling(inGameSecondsRemaining / 360d) / 10d;
+            dsc.AppendLine(FormatFuelBufferInfo(inGameHoursRemaining));
             dsc.AppendLine(EsLang.Get(
                 "eternalstew:blockinfo-stove-burn-rate",
-                ResolveBurnRateMultiplier().ToString("0.###")));
+                burnRate.ToString("0.###")));
+        }
+
+        private static string FormatFuelBufferInfo(double hours)
+        {
+            const string marker = "\u001f";
+            string template = EsLang.Get("eternalstew:blockinfo-stove-fuel-buffer", marker);
+            int markerIndex = template.IndexOf(marker, StringComparison.Ordinal);
+            if (markerIndex < 0)
+            {
+                return string.Concat(template, " ", EsLang.Get("{0} hours", hours));
+            }
+
+            string suffix = template.Substring(markerIndex + marker.Length);
+            string secondsTemplate = EsLang.Get("eternalstew:duration-seconds", marker);
+            int secondsMarkerIndex = secondsTemplate.IndexOf(marker, StringComparison.Ordinal);
+            string secondsSuffix = secondsMarkerIndex >= 0
+                ? secondsTemplate.Substring(secondsMarkerIndex + marker.Length)
+                : string.Empty;
+
+            // Translations not yet updated for this display still carry their old seconds suffix.
+            if (suffix == secondsSuffix && suffix.Length > 0)
+            {
+                return string.Concat(
+                    template.Substring(0, markerIndex),
+                    EsLang.Get("{0} hours", hours));
+            }
+
+            return template.Replace(marker, hours.ToString("0.#"));
         }
 
         private int GetFuelPieceCount()

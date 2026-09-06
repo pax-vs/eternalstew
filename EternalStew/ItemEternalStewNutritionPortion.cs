@@ -11,6 +11,7 @@ namespace EternalStew
     {
         public const string ItemCode = "eternalstew:nutritionportion";
         public const string AttributeKey = "esNutritionPortion";
+        private const string HydrationKey = "hydration";
         private const string ParticleSourceKey = "esParticleSource";
         private const float VanillaMealSatietyMultiplier = 1.3f;
         private const string CulinaryArtilleryModId = "aculinaryartillery";
@@ -91,6 +92,29 @@ namespace EternalStew
                 Psychedelic = tree.GetFloat("psychedelic", 0f)
             };
             return true;
+        }
+
+        public static void SetHydration(ItemStack stack, float hydration)
+        {
+            ITreeAttribute tree = stack?.Attributes?.GetTreeAttribute(AttributeKey);
+            if (tree == null || !float.IsFinite(hydration)) return;
+
+            if (Math.Abs(hydration) <= EsStewData.LiquidEpsilon)
+            {
+                tree.RemoveAttribute(HydrationKey);
+            }
+            else
+            {
+                tree.SetFloat(HydrationKey, hydration);
+            }
+        }
+
+        public static float GetHydration(ItemStack stack)
+        {
+            float hydration = stack?.Attributes
+                ?.GetTreeAttribute(AttributeKey)
+                ?.GetFloat(HydrationKey, 0f) ?? 0f;
+            return float.IsFinite(hydration) ? hydration : 0f;
         }
 
         public static void SetParticleSource(ItemStack portion, ItemStack visualSource)

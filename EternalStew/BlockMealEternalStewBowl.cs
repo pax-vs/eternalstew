@@ -1,5 +1,6 @@
 using System;
 using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent;
@@ -8,10 +9,51 @@ namespace EternalStew
 {
     /// <summary>
     /// Dedicated filled-bowl collectible for Eternal Stew.
-    /// We keep vanilla bowl input/output, but own the filled state so we don't patch game:bowl-meal.
+    /// The filled state remains ours while per-stack metadata preserves the source bowl.
     /// </summary>
     public class BlockMealEternalStewBowl : BlockMealStewBonus, IContainedCustomName
     {
+        protected override bool tryFinishEatMeal(
+            float secondsUsed,
+            ItemSlot slot,
+            EntityAgent byEntity,
+            bool handleAllServingsConsumed)
+        {
+            ItemStack emptyBowl = ResolveSavedEmptyBowl(slot?.Itemstack, byEntity?.World);
+            bool handled = base.tryFinishEatMeal(secondsUsed, slot, byEntity, handleAllServingsConsumed);
+            if (handled && handleAllServingsConsumed && emptyBowl != null && WasConvertedToFallback(slot?.Itemstack))
+            {
+                slot.Itemstack = emptyBowl;
+                slot.MarkDirty();
+            }
+
+            return handled;
+        }
+
+        public override TransitionState[] UpdateAndGetTransitionStates(IWorldAccessor world, ItemSlot inslot)
+        {
+            ItemStack emptyBowl = ResolveSavedEmptyBowl(inslot?.Itemstack, world);
+            TransitionState[] states = base.UpdateAndGetTransitionStates(world, inslot);
+            if (emptyBowl != null && WasConvertedToFallback(inslot?.Itemstack))
+            {
+                inslot.Itemstack = emptyBowl;
+                inslot.MarkDirty();
+            }
+
+            return states;
+        }
+
+        public override void OnGroundIdle(EntityItem entityItem)
+        {
+            ItemStack emptyBowl = ResolveSavedEmptyBowl(entityItem?.Itemstack, entityItem?.World);
+            base.OnGroundIdle(entityItem);
+            if (emptyBowl != null && WasConvertedToFallback(entityItem?.Itemstack))
+            {
+                entityItem.Itemstack = emptyBowl;
+                entityItem.WatchedAttributes.MarkPathDirty("itemstack");
+            }
+        }
+
         public override string GetHeldItemName(ItemStack itemStack)
         {
             ItemStack[] stacks = api?.World == null ? System.Array.Empty<ItemStack>() : GetNonEmptyContents(api.World, itemStack);
@@ -110,6 +152,16 @@ namespace EternalStew
         {
             if (string.IsNullOrEmpty(value)) return value;
             return char.ToLowerInvariant(value[0]) + value.Substring(1);
+        }
+
+        private static ItemStack ResolveSavedEmptyBowl(ItemStack bowl, IWorldAccessor world)
+        {
+            return EsBowlContainerData.FromAttributes(bowl, world, true)?.ResolveEmptyBowl(world);
+        }
+
+        private static bool WasConvertedToFallback(ItemStack stack)
+        {
+            return stack == null || !EsPreparedMealResolver.IsEternalStewBowl(stack);
         }
     }
 }

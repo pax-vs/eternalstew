@@ -27,7 +27,6 @@
   "eternalstew:blockinfo-pot-ingredients-added": "Ingredients added: {0}",
   "eternalstew:blockinfo-pot-simmer": "Simmer: {0}/{1} s",
   "eternalstew:blockinfo-pot-total-satiety": "Total satiety: {0}",
-  "eternalstew:blockinfo-pot-currently-serveable": "Currently serveable: {0}",
   "eternalstew:blockinfo-pot-bowls-remaining": "Bowls remaining: ~{0}",
   "eternalstew:blockinfo-pot-kept-warm": "Kept warm for {0}h",
   "eternalstew:blockinfo-pot-cooling": "Cooling: {0}h accumulated",
@@ -41,7 +40,7 @@
   "eternalstew:blockinfo-stove-temperature": "Temp: {0}°C (Target: {1}°C)",
   "eternalstew:blockinfo-stove-status": "Status: {0}",
   "eternalstew:blockinfo-stove-fuel-items": "Fuel items: {0}/{1}",
-  "eternalstew:blockinfo-stove-fuel-buffer": "Fuel buffer: {0}s",
+  "eternalstew:blockinfo-stove-fuel-buffer": "Fuel Remaining; {0} in-game hours",
   "eternalstew:blockinfo-stove-burn-rate": "Burn rate: {0}x",
 
   "eternalstew:state-empty": "Empty",
