@@ -80,6 +80,7 @@
   "resistance": 5.0,
   "flammable": false,
   "sideOpaque": { "all": false },
+  "selectionbox": { "x1": 0.0, "y1": 0.0, "z1": 0.0, "x2": 1.0, "y2": 0.5, "z2": 1.0 },
 
   "sounds": {
     "place": "game:block/anvil",

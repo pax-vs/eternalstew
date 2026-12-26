@@ -5,7 +5,7 @@
   "eternalstew:pot-name": "Eternal Stew Pot",
   "require-solid-ground": "Requires solid ground.",
   "eternalstew:handbook-eternalstew-title": "Eternal Stew System",
-  "eternalstew:handbook-eternalstew-text": "Eternal Stew is inspired by real-world perpetual stews that simmer for months or even years, with new ingredients added over time.\n\nHow it works: There are no slots or ratios—just add raw food directly from your hotbar into the hot pot. Everything you add is cooked into shared nutrition pools. Served bowls use the configured satiety target and preserve the stew's food-category proportions.\n\nStove: Place and fuel the Eternal Stew Stove like a simple clay oven. Light it with a torch. It burns faster to reach simmer (~95°C) and then slows its burn rate in the kept-warm state (~60°C+).\n\nPot: Place the Eternal Stew Pot on top of the stove. You need 10 L of broth to start a batch. Each bowl served consumes broth; keep topping up. If broth gets low, you’ll need to add more broth before cooking more ingredients.\n\nStates: Raw → Simmering → Kept Warm → Cooling. While kept warm, servings never spoil. If the pot cools, servings slowly perish until reheated or emptied. Keeping it warm for long stretches rewards you with a steady supply of bowls on demand.",
+  "eternalstew:handbook-eternalstew-text": "Eternal Stew is inspired by real-world perpetual stews that simmer for months or even years, with new ingredients added over time.\n\nHow it works: There are no slots or ratios—just add raw food directly from your hotbar into the hot pot. Everything you add is cooked into shared nutrition pools. Serving draws nutrition toward the configured satiety target and preserves the stew's food-category proportions. An optional output scale changes the satiety shown and received from a bowl when cooked-meal multipliers are disabled.\n\nStove: Place and fuel the Eternal Stew Stove like a simple clay oven. Light it with a torch. It burns faster to reach simmer (~95°C) and then slows its burn rate in the kept-warm state (~60°C+).\n\nPot: Place the Eternal Stew Pot on top of the stove. You need 10 L of broth to start a batch. Each bowl served consumes broth; keep topping up. If broth gets low, you’ll need to add more broth before cooking more ingredients.\n\nStates: Raw → Simmering → Kept Warm → Cooling. While kept warm, servings never spoil. If the pot cools, servings slowly perish until reheated or emptied. Keeping it warm for long stretches rewards you with a steady supply of bowls on demand.",
   "eternalstew:handbook-stove-title": "Eternal Stew Stove",
   "eternalstew:handbook-stove-text": "Foundation heat source for the Eternal Stew Pot. Place and light like a clay oven; orientation follows player facing. Add fuel (firewood/coal), light with a torch, and keep it above ~95°C to simmer a fresh batch. Once the pot is cooked, maintaining ~60°C+ enters kept-warm and reduces fuel burn.",
   "eternalstew:handbook-pot-title": "Eternal Stew Pot",
@@ -18,6 +18,13 @@
   "eternalstew:effect-age-bonuses": "Age bonuses: {0}",
   "eternalstew:effect-age-bonuses-none": "Age bonuses: none yet (warm at {0} months, hunger at {1} months).",
   "eternalstew:hud-bonuses-title": "Eternal Stew",
+
+  "eternalstew:command-description": "Administrative commands for Eternal Stew.",
+  "eternalstew:command-age-description": "Adds the specified number of in-game days to the selected stew pot's age.",
+  "eternalstew:command-age-invalid": "Days must be a non-negative number.",
+  "eternalstew:command-age-no-pot": "Look at an Eternal Stew pot (or its stove) and try again.",
+  "eternalstew:command-age-no-stew": "The selected pot does not contain cooked stew.",
+  "eternalstew:command-age-success": "Added {0} days. The stew is now {1} days old.",
 
   "eternalstew:blockinfo-unavailable": "No information available.",
   "eternalstew:blockinfo-pot-state": "State: {0}",

@@ -1,0 +1,23 @@
+[
+  {
+    "file": "eternalstew:blocktypes/eternalstewstove.json",
+    "op": "addmerge",
+    "path": "/entityBehaviors",
+    "dependsOn": [
+      { "modid": "realsmoke" }
+    ],
+    "value": [
+      {
+        "name": "BlockEntityBehaviorRealSmokeEmitter",
+        "properties": {
+          "smokeProduction": 3,
+          "isSmoking": "IsBurning",
+          "temperatureFunction": "CurrentTemperatureC",
+          "ventAbove": 1,
+          "canVentSideways": false,
+          "canVentFront": true
+        }
+      }
+    ]
+  }
+]

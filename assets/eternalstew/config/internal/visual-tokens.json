@@ -77,12 +77,13 @@
 
     { "token": "cheese.blue", "broadCategory": "cheese", "textureCode": "cheese", "textureName": "group4" },
     { "token": "cheese.cheddar", "broadCategory": "cheese", "textureCode": "cheese", "textureName": "group5" },
+    { "token": "cheese.cottagecheese", "broadCategory": "cheese", "textureCode": "cheese", "textureName": "group1" },
     { "token": "cheese.generic", "broadCategory": "cheese", "textureCode": "cheese", "textureName": "group5" },
 
     { "token": "topping.honey", "broadCategory": "topping", "textureCode": "topping", "textureName": "honey" },
 
     { "token": "liquid.water", "broadCategory": "liquid", "textureCode": "water", "textureName": "group2" },
     { "token": "liquid.milk", "broadCategory": "liquid", "textureCode": "liquid", "textureName": "milkportion" },
-    { "token": "liquid.cottagecheese", "broadCategory": "liquid", "textureCode": "liquid", "textureName": "cottagecheeseportion" }
+    { "token": "liquid.cottagecheese", "broadCategory": "cheese", "textureCode": "cheese", "textureName": "group1" }
   ]
 }

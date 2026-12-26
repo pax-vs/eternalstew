@@ -75,16 +75,46 @@ namespace EternalStew
                 return false;
             }
 
-            props = BlockMeal.GetIngredientStackNutritionProperties(world, probe, eater);
-            if (props == null)
+            FoodNutritionProperties[] nutrition = EsMealMultiplier.GetIngredientNutrition(
+                world, probe, eater);
+            if (nutrition.Length == 0)
             {
                 reasonCode = "no-nutrition";
                 return false;
             }
 
-            if (props.Health < 0f)
+            props = new FoodNutritionProperties
             {
-                reasonCode = "harmful";
+                FoodCategory = nutrition[nutrition.Length - 1].FoodCategory
+            };
+            for (int i = 0; i < nutrition.Length; i++)
+            {
+                FoodNutritionProperties part = nutrition[i];
+                if (!float.IsFinite(part.Satiety)
+                    || !float.IsFinite(part.Health)
+                    || !float.IsFinite(part.Intoxication)
+                    || !float.IsFinite(part.Psychedelic))
+                {
+                    reasonCode = "invalid-nutrition";
+                    return false;
+                }
+                if (!IsIngredientHealthAllowed(stack, part, resolved))
+                {
+                    reasonCode = "harmful";
+                    return false;
+                }
+                props.Satiety += part.Satiety;
+                props.Health += part.Health;
+                props.Intoxication += part.Intoxication;
+                props.Psychedelic += part.Psychedelic;
+            }
+
+            if (!float.IsFinite(props.Satiety)
+                || !float.IsFinite(props.Health)
+                || !float.IsFinite(props.Intoxication)
+                || !float.IsFinite(props.Psychedelic))
+            {
+                reasonCode = "invalid-nutrition";
                 return false;
             }
 
@@ -96,6 +126,28 @@ namespace EternalStew
 
             reasonCode = "ok";
             return true;
+        }
+
+        internal static bool IsIngredientHealthAllowed(
+            ItemStack stack,
+            FoodNutritionProperties props,
+            EsResolvedIngredient resolved = null)
+        {
+            if (props == null || props.Health >= 0f)
+            {
+                return true;
+            }
+
+            if (EsConfig.Current?.AllowPoisonousMushrooms != true)
+            {
+                return false;
+            }
+
+            resolved ??= EsIngredientResolver.Current.Resolve(stack);
+            string visualToken = resolved?.VisualToken ?? string.Empty;
+            string path = stack?.Collectible?.Code?.Path ?? string.Empty;
+            return visualToken.StartsWith("vegetable.mushroom", StringComparison.OrdinalIgnoreCase)
+                || path.IndexOf("mushroom", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         public static void ApplyResolvedMetadata(ItemStack stack, EsResolvedIngredient resolved)

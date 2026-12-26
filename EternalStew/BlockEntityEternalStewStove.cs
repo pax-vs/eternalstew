@@ -150,8 +150,8 @@ namespace EternalStew
         {
             if (sourceSlot == null || sourceSlot.Itemstack == null) return false;
             if (!BlockEternalStewStove.IsAllowedFuel(sourceSlot.Itemstack)) return false;
-            var comb = sourceSlot.Itemstack.Collectible?.CombustibleProps;
-            if (comb == null || comb.BurnDuration <= 0f) return false;
+            float burnDuration = BlockEternalStewStove.GetFuelBurnDuration(sourceSlot.Itemstack);
+            if (burnDuration <= 0f) return false;
 
             int pieceCount = fuelVisualChunks.Count + (drainingChunkSeconds > 0f ? 1 : 0);
             if (pieceCount == 0 && storedFuelSeconds > 0f)
@@ -160,9 +160,11 @@ namespace EternalStew
             }
             if (pieceCount >= MaxFuelItems) return false;
 
-            storedFuelSeconds += comb.BurnDuration;
-            fuelVisualChunks.Enqueue(comb.BurnDuration);
-            targetTemperature = Math.Max(targetTemperature, comb.MaxTemperature > 0 ? comb.MaxTemperature : 700f);
+            storedFuelSeconds += burnDuration;
+            fuelVisualChunks.Enqueue(burnDuration);
+            targetTemperature = Math.Max(
+                targetTemperature,
+                BlockEternalStewStove.GetFuelMaxTemperature(sourceSlot.Itemstack));
 
             sourceSlot.TakeOut(1);
             sourceSlot.MarkDirty();

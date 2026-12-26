@@ -25,6 +25,8 @@ namespace EternalStew
         private double padY;
         private double textTop;
         private string lastText;
+        private long dismissedWarmExpiry;
+        private long dismissedHungerExpiry;
 
         public GuiHudEternalStewBuffs(ICoreClientAPI capi) : base(capi)
         {
@@ -48,7 +50,8 @@ namespace EternalStew
             long hungerExpiry = player.WatchedAttributes.GetLong(HungerHudExpiryAttrKey, 0);
             bool hungerActive = Math.Abs(hungerBonus) > 0.0001f && hungerExpiry > nowMs;
 
-            return warmActive || hungerActive;
+            return (warmActive && warmExpiry != dismissedWarmExpiry)
+                || (hungerActive && hungerExpiry != dismissedHungerExpiry);
         }
 
         public void UpdateHud()
@@ -79,11 +82,22 @@ namespace EternalStew
             GuiComposerHelpers.AddDialogTitleBar(
                 GuiComposerHelpers.AddShadedDialogBG(composer, bgBounds, true, 3, 0.85f),
                 EsLang.Get("eternalstew:hud-bonuses-title"),
-                null,
+                DismissCurrentEffects,
                 titleFont
             );
             GuiElementDynamicTextHelper.AddDynamicText(composer, "", bodyFont, textBounds, TextElementKey);
             SingleComposer = composer.Compose(true);
+        }
+
+        private void DismissCurrentEffects()
+        {
+            EntityPlayer player = capi?.World?.Player?.Entity;
+            if (player != null)
+            {
+                dismissedWarmExpiry = player.WatchedAttributes.GetLong(WarmHudExpiryAttrKey, 0);
+                dismissedHungerExpiry = player.WatchedAttributes.GetLong(HungerHudExpiryAttrKey, 0);
+            }
+            TryClose();
         }
 
         private string BuildHudText(out int lineCount)

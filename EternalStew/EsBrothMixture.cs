@@ -136,9 +136,25 @@ namespace EternalStew
             AddNutritionMass(sourceStack, null, litres, nutritionMass);
         }
 
+        public void AddCategoryNutrition(ItemStack sourceStack, float litres, EsNutrientPoolSet nutritionPerLitre)
+        {
+            if (!float.IsFinite(litres) || litres <= EsStewData.LiquidEpsilon) return;
+            AddNutritionMass(sourceStack, litres, nutritionPerLitre?.Scaled(litres));
+        }
+
         public void AddNutritionMass(ItemStack sourceStack, float litres, EsNutrientPool nutritionMass)
         {
             AddNutritionMass(sourceStack, null, litres, nutritionMass);
+        }
+
+        public void AddNutritionMass(ItemStack sourceStack, float litres, EsNutrientPoolSet nutritionMass)
+        {
+            if (!float.IsFinite(litres) || litres <= EsStewData.LiquidEpsilon) return;
+            AddNutritionMass(sourceStack, litres, new EsNutrientPool
+            {
+                Category = EnumFoodCategory.Unknown
+            });
+            AddInfusedNutrition(nutritionMass);
         }
 
         private void AddNutritionMass(

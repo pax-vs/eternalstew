@@ -193,6 +193,8 @@ namespace EternalStew
                 }
             }
 
+            if (EsMealMultiplier.Neutralize) nutritionMul = 1f;
+
             bool multiplyWithStackSize = string.IsNullOrEmpty(recipeCode);
             List<ItemStack> solidContents = new List<ItemStack>();
             List<ItemStack> liquidContents = new List<ItemStack>();
@@ -324,6 +326,9 @@ namespace EternalStew
                     multiplyWithStackSize,
                     nutritionMul,
                     healthMul) ?? Array.Empty<FoodNutritionProperties>();
+                EsMealMultiplier.NormalizePreparedMeal(
+                    world, mealSlot, contents, eater, multiplyWithStackSize,
+                    nutritionMul, healthMul, nutrition);
             }
             catch
             {
@@ -453,6 +458,9 @@ namespace EternalStew
                         multiplyWithStackSize,
                         nutritionMul,
                         healthMul) ?? Array.Empty<FoodNutritionProperties>();
+                    EsMealMultiplier.NormalizePreparedMeal(
+                        world, mealSlot, new[] { content }, eater, multiplyWithStackSize,
+                        nutritionMul, healthMul, nutrition);
                 }
                 catch
                 {
@@ -460,11 +468,7 @@ namespace EternalStew
                     return false;
                 }
 
-                EsNutrientPool nutritionMass = new EsNutrientPool
-                {
-                    Category = EsNutrientPoolSet.NormalizeCategory(
-                        liquid?.NutritionPerLitre?.FoodCategory ?? EnumFoodCategory.Unknown)
-                };
+                EsNutrientPoolSet nutritionMass = new EsNutrientPoolSet();
 
                 for (int j = 0; j < nutrition.Length; j++)
                 {
@@ -481,19 +485,12 @@ namespace EternalStew
                         return false;
                     }
 
-                    nutritionMass.Category = EsNutrientPoolSet.NormalizeCategory(props.FoodCategory);
-                    nutritionMass.Satiety += props.Satiety * transferFraction;
-                    nutritionMass.Health += props.Health * transferFraction;
-                    nutritionMass.Intoxication += props.Intoxication * transferFraction;
-                    nutritionMass.Psychedelic += props.Psychedelic * transferFraction;
+                    nutritionMass.AddNutritionMass(props, transferFraction);
                 }
 
                 if (nutrition.Length == 0 && liquid?.NutritionPerLitre != null)
                 {
-                    nutritionMass.Satiety = liquid.NutritionPerLitre.Satiety * litres;
-                    nutritionMass.Health = liquid.NutritionPerLitre.Health * litres;
-                    nutritionMass.Intoxication = liquid.NutritionPerLitre.Intoxication * litres;
-                    nutritionMass.Psychedelic = liquid.NutritionPerLitre.Psychedelic * litres;
+                    nutritionMass = liquid.NutritionPerLitre.Scaled(litres);
                 }
 
                 contribution.Broth.AddNutritionMass(content, litres, nutritionMass);

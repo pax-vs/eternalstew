@@ -8,21 +8,21 @@
       "accept": true,
       "broadCategory": "fruit",
       "visualToken": "fruit.generic",
-      "codes": [ ]
+      "codes": [ "deartibusrusticis:figroast"]
     },
     {
       "id": "grain-generic",
       "accept": true,
       "broadCategory": "grain",
       "visualToken": "grain.generic",
-      "codes": ["bread-cassava-*", "insect-grub", "insect-termite", "insect-termite-stick"]
+      "codes": ["bread-cassava-*", "insect-grub", "insect-termite", "insect-termite-stick", "deartibusrusticis:tart-*", "deartibusrusticis:gingerbread-*", "deartibusrusticis:herbalbread-*", "deartibusrusticis:horsebread-*"]
     },
     {
       "id": "vegetable-generic",
       "accept": true,
       "broadCategory": "vegetable",
       "visualToken": "vegetable.generic",
-      "codes": [ ]
+      "codes": [ "deartibusrusticis:ground-*", "deartibusrusticis:processed-*", "deartibusrusticis:pickledprocessed-*", "deartibusrusticis:root-*", "deartibusrusticis:spice-*", "deartibusrusticis:sauerkraut-*", "deartibusrusticis:marshmallow-nut", "deartibusrusticis:marshmallow-plain", "deartibusrusticis:herb-*", "deartibusrusticis:driedherb-*", "deartibusrusticis:blend-*", "deartibusrusticis:nut-*", "deartibusrusticis:roasted-nut-*"]
     },
     {
       "id": "egg-basic",
@@ -43,7 +43,47 @@
       "accept": true,
       "broadCategory": "cheese",
       "visualToken": "cheese.cheddar",
-      "codes": ["cheese-cheddar-1slice"]
+      "codes": ["cheese-cheddar-1slice", "deartibusrusticis:herbcheese-*", "deartibusrusticis:spicecheese-*"]
+    },
+    {
+      "id": "dairyplus-tofu",
+      "accept": true,
+      "broadCategory": "cheese",
+      "visualToken": "meat.fish",
+      "codes": ["dairyplus:tofu"]
+    },
+    {
+      "id": "dairyplus-meltycheese",
+      "accept": true,
+      "broadCategory": "cheese",
+      "visualToken": "cheese.cottagecheese",
+      "codes": [
+        "dairyplus:curd-whole",
+        "dairyplus:curd-skim",
+        "dairyplus:halloumi-uncooked",
+        "dairyplus:mozzaball",
+        "dairyplus:provaloneslice-*",
+        "dairyplus:ricotta"
+      ]
+    },
+    {
+      "id": "dairyplus-firmcheese",
+      "accept": true,
+      "broadCategory": "cheese",
+      "visualToken": "cheese.blue",
+      "codes": [
+        "dairyplus:feta",
+        "dairyplus:driedcurd",
+        "dairyplus:driedcurds",
+        "dairyplus:brunost"
+      ]
+    },
+    {
+      "id": "dairyplus-butter",
+      "accept": true,
+      "broadCategory": "cheese",
+      "visualToken": "topping.honey",
+      "codes": ["dairyplus:butter-*"]
     },
     {
       "id": "meat-red",
@@ -219,6 +259,13 @@
       "broadCategory": "vegetable",
       "visualToken": "vegetable.walnut",
       "codes": ["treeseed-walnut"]
+    },
+    {
+      "id": "aldiclasses-nettleleaf",
+      "accept": true,
+      "broadCategory": "vegetable",
+      "visualToken": "vegetable.generic",
+      "codes": ["aldiclasses:nettleleaf-*"]
     },
     {
       "id": "vegetable-mushroom-group2",

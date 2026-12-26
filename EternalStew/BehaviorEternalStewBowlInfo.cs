@@ -21,6 +21,8 @@ namespace EternalStew
             ItemStack bowl = inSlot?.Itemstack;
             if (bowl?.Attributes == null || dsc == null) return;
 
+            if (EsConfig.Current?.EnableAgeBonuses == false) return;
+
             float warmBonus = bowl.Attributes.GetFloat(WarmBonusAttrKey, 0f);
             float hungerBonus = bowl.Attributes.GetFloat(HungerRateBonusAttrKey, 0f);
             int durationSec = bowl.Attributes.GetInt(HungerRateDurationAttrKey, 0);

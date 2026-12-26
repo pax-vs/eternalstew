@@ -1,4 +1,5 @@
 using System.Linq;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.GameContent;
 
@@ -19,14 +20,22 @@ namespace EternalStew
                 ItemStack source = component.SourceStack;
                 if (EsLiquidRules.IsAcceptedWater(source)) continue;
 
-                WaterTightContainableProps props = BlockLiquidContainerBase.GetContainableProps(source);
-                if (props?.Texture?.Base != null)
+                CompositeTexture texture = ResolveSourceTexture(source);
+                if (texture?.Base != null)
                 {
-                    return props.Texture.Base.Clone();
+                    return texture.Base.Clone();
                 }
             }
 
             return null;
+        }
+
+        public static CompositeTexture ResolveSourceTexture(ItemStack source)
+        {
+            if (source?.Collectible == null) return null;
+            AssetLocation mapped = EsLiquidRuleResolver.Current.ResolveTexture(source);
+            if (mapped != null) return new CompositeTexture(mapped);
+            return BlockLiquidContainerBase.GetContainableProps(source)?.Texture?.Clone();
         }
     }
 }

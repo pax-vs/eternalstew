@@ -98,8 +98,17 @@ namespace EternalStew
 
         internal static bool IsAllowedFuel(ItemStack stack)
         {
-            string path = stack?.Collectible?.Code?.Path ?? string.Empty;
+            AssetLocation code = stack?.Collectible?.Code;
+            string path = code?.Path ?? string.Empty;
             if (string.IsNullOrEmpty(path)) return false;
+
+            if (code.Domain.Equals("game", System.StringComparison.OrdinalIgnoreCase)
+                && (path.Equals("fat", System.StringComparison.OrdinalIgnoreCase)
+                    || path.Equals("fat-rendered", System.StringComparison.OrdinalIgnoreCase)
+                    || path.Equals("resin", System.StringComparison.OrdinalIgnoreCase)))
+            {
+                return GetFuelBurnDuration(stack) > 0f;
+            }
 
             var attrs = stack.ItemAttributes;
             if (attrs != null && attrs["eternalstewStoveFuel"].AsBool(false))
@@ -116,6 +125,41 @@ namespace EternalStew
             if (path.IndexOf("anthracite", System.StringComparison.OrdinalIgnoreCase) >= 0) return true; // high-grade coal
 
             return false;
+        }
+
+        internal static float GetFuelBurnDuration(ItemStack stack)
+        {
+            var combustible = stack?.Collectible?.CombustibleProps;
+            if (combustible != null && combustible.BurnDuration > 0f)
+            {
+                return combustible.BurnDuration;
+            }
+
+            AssetLocation code = stack?.Collectible?.Code;
+            if (code != null
+                && code.Domain.Equals("game", System.StringComparison.OrdinalIgnoreCase)
+                && code.Path.Equals("fat", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return 96f;
+            }
+
+            return 0f;
+        }
+
+        internal static float GetFuelMaxTemperature(ItemStack stack)
+        {
+            var combustible = stack?.Collectible?.CombustibleProps;
+            if (combustible?.MaxTemperature > 0f)
+            {
+                return combustible.MaxTemperature;
+            }
+
+            AssetLocation code = stack?.Collectible?.Code;
+            return code != null
+                && code.Domain.Equals("game", System.StringComparison.OrdinalIgnoreCase)
+                && code.Path.Equals("fat", System.StringComparison.OrdinalIgnoreCase)
+                    ? 400f
+                    : 700f;
         }
 
         private bool TryOpenInfoDialog(IWorldAccessor world, IPlayer player, BlockPos pos)

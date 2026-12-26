@@ -13,6 +13,9 @@ namespace EternalStew
         public const string AttributeKey = "esNutritionPortion";
         private const string HydrationKey = "hydration";
         private const string ParticleSourceKey = "esParticleSource";
+        private const string BalancedDietMultiplierKey = "balancedDietMultiplier";
+        private const string SatietyOutputScaleKey = "satietyOutputScale";
+        private const string NoNutritionKey = "noNutrition";
         private const float VanillaMealSatietyMultiplier = 1.3f;
         private const string CulinaryArtilleryModId = "aculinaryartillery";
         private const string CulinaryArtilleryVanillaMealHelperVersion = "2.0.0-dev.22";
@@ -27,8 +30,13 @@ namespace EternalStew
 
             return new FoodNutritionProperties
             {
-                FoodCategory = category,
-                Satiety = Math.Max(0f, tree.GetFloat("satiety", 0f)) / GetMealSatietyMultiplier(world),
+                FoodCategory = tree.GetBool(NoNutritionKey, false)
+                    ? EnumFoodCategory.NoNutrition
+                    : category,
+                Satiety = Math.Max(0f, tree.GetFloat("satiety", 0f))
+                    * ReadSatietyOutputScale(tree)
+                    / GetMealSatietyMultiplier(world)
+                    / GetBalancedDietMultiplier(tree),
                 Health = tree.GetFloat("health", 0f),
                 Intoxication = tree.GetFloat("intoxication", 0f),
                 Psychedelic = tree.GetFloat("psychedelic", 0f)
@@ -109,12 +117,85 @@ namespace EternalStew
             }
         }
 
+        public static void SetBalancedDietMultiplier(ItemStack stack, float multiplier)
+        {
+            ITreeAttribute tree = stack?.Attributes?.GetTreeAttribute(AttributeKey);
+            if (tree == null) return;
+
+            if (!float.IsFinite(multiplier) || multiplier <= 0f || Math.Abs(multiplier - 1f) <= 0.0001f)
+            {
+                tree.RemoveAttribute(BalancedDietMultiplierKey);
+                return;
+            }
+
+            tree.SetFloat(BalancedDietMultiplierKey, multiplier);
+        }
+
+        public static void SetSatietyOutputScale(ItemStack stack, float scale)
+        {
+            ITreeAttribute tree = stack?.Attributes?.GetTreeAttribute(AttributeKey);
+            if (tree == null) return;
+
+            if (!float.IsFinite(scale) || Math.Abs(scale - 1f) <= 0.0001f)
+            {
+                tree.RemoveAttribute(SatietyOutputScaleKey);
+                return;
+            }
+
+            tree.SetFloat(SatietyOutputScaleKey, Math.Clamp(scale, 0.5f, 2f));
+        }
+
+        public static void SetNoNutrition(ItemStack stack, bool noNutrition)
+        {
+            ITreeAttribute tree = stack?.Attributes?.GetTreeAttribute(AttributeKey);
+            if (tree == null) return;
+
+            if (noNutrition)
+            {
+                tree.SetBool(NoNutritionKey, true);
+            }
+            else
+            {
+                tree.RemoveAttribute(NoNutritionKey);
+            }
+        }
+
+        public static bool IsNoNutrition(ItemStack stack)
+        {
+            return stack?.Attributes?.GetTreeAttribute(AttributeKey)
+                ?.GetBool(NoNutritionKey, false) == true;
+        }
+
+        public static bool TryGetSatietyOutputScale(ItemStack stack, out float scale)
+        {
+            ITreeAttribute tree = stack?.Attributes?.GetTreeAttribute(AttributeKey);
+            scale = ReadSatietyOutputScale(tree);
+            return tree != null;
+        }
+
+        private static float ReadSatietyOutputScale(ITreeAttribute tree)
+        {
+            float scale = tree?.GetFloat(SatietyOutputScaleKey, 1f) ?? 1f;
+            return float.IsFinite(scale) && scale >= 0.5f && scale <= 2f ? scale : 1f;
+        }
+
         public static float GetHydration(ItemStack stack)
         {
             float hydration = stack?.Attributes
                 ?.GetTreeAttribute(AttributeKey)
                 ?.GetFloat(HydrationKey, 0f) ?? 0f;
             return float.IsFinite(hydration) ? hydration : 0f;
+        }
+
+        private static float GetBalancedDietMultiplier(ITreeAttribute tree)
+        {
+            float multiplier = tree?.GetFloat(BalancedDietMultiplierKey, 1f) ?? 1f;
+            return float.IsFinite(multiplier) && multiplier > 0f ? multiplier : 1f;
+        }
+
+        internal static float GetStoredBalancedDietMultiplier(ItemStack stack)
+        {
+            return GetBalancedDietMultiplier(stack?.Attributes?.GetTreeAttribute(AttributeKey));
         }
 
         public static void SetParticleSource(ItemStack portion, ItemStack visualSource)

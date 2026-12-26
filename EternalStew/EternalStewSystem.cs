@@ -1,6 +1,7 @@
 using Vintagestory.API.Common;
 using Vintagestory.API.Server;
 using Vintagestory.API.Client;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using Vintagestory.API.Config;
@@ -68,6 +69,7 @@ namespace EternalStew
             );
 
             EsHydrationCompat.Initialize(api);
+            EsMealMultiplier.Initialize(api);
 
         }
 
@@ -77,6 +79,7 @@ namespace EternalStew
 
             EsVisualTokenRegistry.Load(api);
             EsIngredientResolver.Load(api);
+            EsLiquidRuleResolver.Load(api);
         }
 
         public override void StartServerSide(ICoreServerAPI api)
@@ -85,6 +88,16 @@ namespace EternalStew
             sapi = api;
             serverChannel = api.Network.GetChannel(NetworkChannelName);
             api.Event.PlayerNowPlaying += OnPlayerNowPlaying;
+
+            api.ChatCommands.Create("eternalstew")
+                .WithDescription(Lang.Get("eternalstew:command-description"))
+                .RequiresPrivilege(Privilege.controlserver)
+                .BeginSubCommand("age")
+                    .WithDescription(Lang.Get("eternalstew:command-age-description"))
+                    .RequiresPlayer()
+                    .WithArgs(api.ChatCommands.Parsers.Float("days"))
+                    .HandleWith(OnAgeStewCommand)
+                .EndSubCommand();
 
             if (EsDebugFlags.LogDebug)
             {
@@ -117,6 +130,11 @@ namespace EternalStew
 
         private void OnPlayerNowPlaying(IServerPlayer player)
         {
+            if (EsConfig.Current?.EnableAgeBonuses == false)
+            {
+                BlockMealStewBonus.ClearActiveAgeBonuses(player?.Entity as EntityPlayer);
+            }
+
             if (serverChannel == null)
             {
                 sapi?.Logger.Error("[EternalStew] Config sync channel is unavailable.");
@@ -124,6 +142,60 @@ namespace EternalStew
             }
 
             serverChannel.SendPacket(EsConfig.ToSyncPacket(), player);
+        }
+
+        private TextCommandResult OnAgeStewCommand(TextCommandCallingArgs args)
+        {
+            float days = args[0] is float parsedDays ? parsedDays : float.NaN;
+            if (!float.IsFinite(days) || days < 0f)
+            {
+                return TextCommandResult.Error(
+                    Lang.GetL(args.LanguageCode, "eternalstew:command-age-invalid"));
+            }
+
+            BlockSelection selection = args.Caller.Player?.CurrentBlockSelection;
+            if (selection?.Position == null)
+            {
+                return TextCommandResult.Error(
+                    Lang.GetL(args.LanguageCode, "eternalstew:command-age-no-pot"));
+            }
+
+            BlockEntityEternalStewPot pot = sapi?.World?.BlockAccessor
+                ?.GetBlockEntity(selection.Position) as BlockEntityEternalStewPot;
+            if (pot == null
+                && sapi?.World?.BlockAccessor?.GetBlockEntity(selection.Position.UpCopy())
+                    is BlockEntityEternalStewPot potAbove)
+            {
+                pot = potAbove;
+            }
+
+            if (pot?.Stew?.HasCookedContents != true)
+            {
+                return TextCommandResult.Error(
+                    Lang.GetL(args.LanguageCode, "eternalstew:command-age-no-stew"));
+            }
+
+            float hoursPerDay = Math.Max(0f, sapi?.World?.Calendar?.HoursPerDay ?? 24f);
+            float hoursToAdd = days * hoursPerDay;
+            if (!float.IsFinite(hoursToAdd)
+                || !float.IsFinite(pot.Stew.WarmAgeHours + hoursToAdd))
+            {
+                return TextCommandResult.Error(
+                    Lang.GetL(args.LanguageCode, "eternalstew:command-age-invalid"));
+            }
+
+            lock (pot.InteractionLock)
+            {
+                pot.Stew.WarmAgeHours += hoursToAdd;
+                pot.MarkStewVisualDirty();
+            }
+
+            float totalDays = BlockEternalStewPot.GetStewAgeDays(sapi, pot.Stew);
+            return TextCommandResult.Success(Lang.GetL(
+                args.LanguageCode,
+                "eternalstew:command-age-success",
+                days.ToString("0.##"),
+                totalDays.ToString("0.##")));
         }
 
         private void OnServerConfigSync(EsConfigSyncPacket packet)
@@ -164,7 +236,9 @@ namespace EternalStew
         {
             if (stewHud == null || api?.World == null) return;
 
-            bool hasEffects = stewHud.HasActiveEffects();
+            bool hasEffects = EsConfig.Current.ShowBonusHud
+                && EsConfig.Current.EnableAgeBonuses
+                && stewHud.HasActiveEffects();
             if (hasEffects)
             {
                 if (!stewHud.IsOpened())

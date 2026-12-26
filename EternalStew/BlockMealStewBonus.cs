@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -27,6 +28,17 @@ namespace EternalStew
         private const string HungerHudBonusAttrKey = "esStewHungerRateBonus";
         private const string HungerHudExpiryAttrKey = "esStewHungerRateExpiryMs";
         private const int WarmHudDurationSec = 30;
+        private const float MaxBodyTemperatureC = 45f;
+        private const float MinimumEffectiveHungerRate = 0.1f;
+
+        internal static void ClearActiveAgeBonuses(EntityPlayer entity)
+        {
+            entity?.Stats?.Remove(HungerRateStatKey, HungerRateModKey);
+            entity?.WatchedAttributes?.RemoveAttribute(WarmHudBonusAttrKey);
+            entity?.WatchedAttributes?.RemoveAttribute(WarmHudExpiryAttrKey);
+            entity?.WatchedAttributes?.RemoveAttribute(HungerHudBonusAttrKey);
+            entity?.WatchedAttributes?.RemoveAttribute(HungerHudExpiryAttrKey);
+        }
 
         public override void OnLoaded(ICoreAPI api)
         {
@@ -133,6 +145,53 @@ namespace EternalStew
             float nutritionMul = 1f,
             float healthMul = 1f)
         {
+            if (world?.Api?.ModLoader?.GetMod("aculinaryartillery") != null)
+            {
+                FoodNutritionProperties[] evaluated = BlockMeal.GetContentNutritionProperties(
+                    world,
+                    inSlotorFirstSlot,
+                    contentStacks,
+                    forEntity,
+                    mulWithStacksize,
+                    nutritionMul,
+                    healthMul);
+                if (evaluated == null) return string.Empty;
+
+                Dictionary<EnumFoodCategory, float> categorySatiety = new Dictionary<EnumFoodCategory, float>();
+                float totalSatiety = 0f;
+                float totalHealth = 0f;
+                for (int i = 0; i < evaluated.Length; i++)
+                {
+                    FoodNutritionProperties properties = evaluated[i];
+                    if (properties == null) continue;
+                    categorySatiety.TryGetValue(properties.FoodCategory, out float existing);
+                    categorySatiety[properties.FoodCategory] = existing + properties.Satiety;
+                    totalSatiety += properties.Satiety;
+                    totalHealth += properties.Health;
+                }
+
+                StringBuilder corrected = new StringBuilder();
+                corrected.AppendLine(Lang.Get("When eaten: {0} sat", Math.Round(totalSatiety)));
+                corrected.AppendLine(Lang.Get("Nutrition Facts"));
+                foreach (KeyValuePair<EnumFoodCategory, float> category in categorySatiety)
+                {
+                    string categoryName = Lang.Get(
+                        "game:foodcategory-" + category.Key.ToString().ToLowerInvariant());
+                    corrected.AppendLine(Lang.Get(
+                        "efrecipes:- {0} {1} sat",
+                        Math.Round(category.Value, 1),
+                        categoryName));
+                }
+                if (totalHealth != 0f)
+                {
+                    corrected.AppendLine("- " + Lang.Get(
+                        "Health: {0}{1} hp",
+                        totalHealth > 0f ? "+" : string.Empty,
+                        totalHealth));
+                }
+                return FormatHealthToTwoDecimals(corrected.ToString());
+            }
+
             string facts = base.GetContentNutritionFacts(
                 world,
                 inSlotorFirstSlot,
@@ -324,6 +383,7 @@ namespace EternalStew
         private void ApplyStewBonusesOnConsume(IPlayer eatingPlayer, ItemStack bowlStack)
         {
             if (api?.Side != EnumAppSide.Server) return;
+            if (EsConfig.Current?.EnableAgeBonuses == false) return;
             if (eatingPlayer?.Entity == null || bowlStack?.Attributes == null) return;
 
             ITreeAttribute attrs = bowlStack.Attributes;
@@ -331,7 +391,8 @@ namespace EternalStew
             float hungerBonus = attrs.GetFloat(HungerRateBonusAttrKey, 0f);
             int durationSec = attrs.GetInt(HungerRateDurationAttrKey, 0);
 
-            if (warmBonus <= 0f && Math.Abs(hungerBonus) <= 0.0001f)
+            if ((!float.IsFinite(warmBonus) || warmBonus <= 0f)
+                && (!float.IsFinite(hungerBonus) || hungerBonus >= -0.0001f))
             {
                 return;
             }
@@ -339,17 +400,25 @@ namespace EternalStew
             EntityPlayer entity = eatingPlayer.Entity as EntityPlayer;
             if (entity == null) return;
 
-            if (warmBonus > 0f)
+            if (float.IsFinite(warmBonus) && warmBonus > 0f)
             {
                 EntityBehaviorBodyTemperature bodyTemp = entity.GetBehavior<EntityBehaviorBodyTemperature>();
                 if (bodyTemp != null)
                 {
-                    bodyTemp.CurBodyTemperature += warmBonus;
+                    float currentTemperature = bodyTemp.CurBodyTemperature;
+                    if (float.IsFinite(currentTemperature))
+                    {
+                        float appliedWarmth = Math.Max(0f, Math.Min(warmBonus, MaxBodyTemperatureC - currentTemperature));
+                        if (appliedWarmth > 0f)
+                        {
+                            bodyTemp.CurBodyTemperature = currentTemperature + appliedWarmth;
+                            ApplyWarmHudIndicator(entity, appliedWarmth);
+                        }
+                    }
                 }
-                ApplyWarmHudIndicator(entity, warmBonus);
             }
 
-            if (Math.Abs(hungerBonus) > 0.0001f && durationSec > 0)
+            if (float.IsFinite(hungerBonus) && hungerBonus < -0.0001f && durationSec > 0)
             {
                 ApplyHungerRateBonus(entity, hungerBonus, durationSec);
             }
@@ -384,12 +453,33 @@ namespace EternalStew
             ICoreServerAPI sapi = api as ICoreServerAPI;
             if (sapi == null) return;
 
-            entity.Stats.Set(HungerRateStatKey, HungerRateModKey, hungerBonus, false);
+            entity.Stats.Remove(HungerRateStatKey, HungerRateModKey);
+            float rateWithoutStew = entity.Stats.GetBlended(HungerRateStatKey);
+            float availableReduction = float.IsFinite(rateWithoutStew)
+                ? Math.Max(0f, rateWithoutStew - MinimumEffectiveHungerRate)
+                : 0f;
+            float appliedBonus = Math.Max(hungerBonus, -availableReduction);
+            if (appliedBonus >= -0.0001f)
+            {
+                entity.WatchedAttributes.RemoveAttribute(HungerHudBonusAttrKey);
+                entity.WatchedAttributes.RemoveAttribute(HungerHudExpiryAttrKey);
+                return;
+            }
+
+            entity.Stats.Set(HungerRateStatKey, HungerRateModKey, appliedBonus, false);
+            float effectiveRate = entity.Stats.GetBlended(HungerRateStatKey);
+            if (!float.IsFinite(effectiveRate) || effectiveRate < MinimumEffectiveHungerRate - 0.0001f)
+            {
+                entity.Stats.Remove(HungerRateStatKey, HungerRateModKey);
+                entity.WatchedAttributes.RemoveAttribute(HungerHudBonusAttrKey);
+                entity.WatchedAttributes.RemoveAttribute(HungerHudExpiryAttrKey);
+                return;
+            }
 
             int durationMs = Math.Max(1, durationSec) * 1000;
             long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             long expiryMs = nowMs + durationMs;
-            entity.WatchedAttributes.SetFloat(HungerHudBonusAttrKey, hungerBonus);
+            entity.WatchedAttributes.SetFloat(HungerHudBonusAttrKey, appliedBonus);
             entity.WatchedAttributes.SetLong(HungerHudExpiryAttrKey, expiryMs);
 
             sapi.World.RegisterCallback(_ =>

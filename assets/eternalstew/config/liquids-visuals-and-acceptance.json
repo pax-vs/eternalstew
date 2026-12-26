@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "description": "Default Eternal Stew liquid rules. User overrides belong in ModConfig/eternalstew_liquid_rules.json.",
+  "rules": [
+    {
+      "id": "culinary-oils",
+      "accept": true,
+      "codes": ["*oilportion*", "*foodoil*", "*cookingoil*", "*seedoil*", "aldiclasses:oil-*"]
+    },
+    {
+      "id": "aldiclasses-nettle-tea",
+      "accept": true,
+      "codes": ["aldiclasses:nettleteaportion*"]
+    }
+  ]
+}

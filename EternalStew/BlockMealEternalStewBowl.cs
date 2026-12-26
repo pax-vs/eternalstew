@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Config;
@@ -13,6 +15,13 @@ namespace EternalStew
     /// </summary>
     public class BlockMealEternalStewBowl : BlockMealStewBonus, IContainedCustomName
     {
+        public override List<ItemStack> GetHandBookStacks(ICoreClientAPI capi)
+        {
+            return Code?.Path == "bowl-earthyorange-meal"
+                ? new List<ItemStack> { new ItemStack(this) }
+                : null;
+        }
+
         protected override bool tryFinishEatMeal(
             float secondsUsed,
             ItemSlot slot,
@@ -32,6 +41,15 @@ namespace EternalStew
 
         public override TransitionState[] UpdateAndGetTransitionStates(IWorldAccessor world, ItemSlot inslot)
         {
+            if (inslot?.Itemstack != null
+                && inslot.Inventory != null
+                && inslot.Inventory.GetSlotId(inslot) < 0)
+            {
+                return base.UpdateAndGetTransitionStates(
+                    world,
+                    new DummySlot(inslot.Itemstack.Clone()));
+            }
+
             ItemStack emptyBowl = ResolveSavedEmptyBowl(inslot?.Itemstack, world);
             TransitionState[] states = base.UpdateAndGetTransitionStates(world, inslot);
             if (emptyBowl != null && WasConvertedToFallback(inslot?.Itemstack))

@@ -8,7 +8,7 @@ namespace EternalStew
     {
         public ItemStack ContentStack { get; set; }
         public WaterTightContainableProps ContainableProps { get; set; }
-        public FoodNutritionProperties NutritionPerLitre { get; set; }
+        public EsNutrientPoolSet NutritionPerLitre { get; set; }
         public bool IsWater { get; set; }
     }
 
@@ -72,9 +72,13 @@ namespace EternalStew
             }
 
             bool isWater = IsAcceptedWater(content);
-            FoodNutritionProperties perLitre = ResolveEffectiveMealNutritionPerLitre(world, content, props);
-            float satiety = perLitre?.Satiety ?? 0f;
-            if (!isWater && (!float.IsFinite(satiety) || satiety <= EsStewData.LiquidEpsilon))
+            EsLiquidRuleMatch rule = EsLiquidRuleResolver.Current.Resolve(content);
+            if (rule?.Accepted == false) return false;
+            EsNutrientPoolSet perLitre = ResolveEffectiveMealNutritionPerLitre(world, content, props);
+            float satiety = perLitre?.TotalSatiety ?? 0f;
+            if (!isWater
+                && rule?.Accepted != true
+                && (!float.IsFinite(satiety) || satiety <= EsStewData.LiquidEpsilon))
             {
                 return false;
             }
@@ -144,7 +148,7 @@ namespace EternalStew
                 || Contains(path, "waterportion");
         }
 
-        private static FoodNutritionProperties ResolveEffectiveMealNutritionPerLitre(
+        private static EsNutrientPoolSet ResolveEffectiveMealNutritionPerLitre(
             IWorldAccessor world,
             ItemStack content,
             WaterTightContainableProps props)
@@ -163,17 +167,24 @@ namespace EternalStew
                 float probeLitres = probe.StackSize / props.ItemsPerLitre;
                 if (probeLitres <= 0f || !float.IsFinite(probeLitres)) return null;
 
-                FoodNutritionProperties effective = BlockMeal.GetIngredientStackNutritionProperties(world, probe, null);
-                if (effective == null) return null;
+                FoodNutritionProperties[] nutrition = EsMealMultiplier.GetIngredientNutrition(
+                    world, probe, null);
+                if (nutrition.Length == 0) return null;
 
-                return new FoodNutritionProperties
+                EsNutrientPoolSet perLitre = new EsNutrientPoolSet();
+                for (int i = 0; i < nutrition.Length; i++)
                 {
-                    FoodCategory = EsNutrientPoolSet.NormalizeCategory(effective.FoodCategory),
-                    Satiety = Math.Max(0f, FiniteOrZero(effective.Satiety / probeLitres)),
-                    Health = FiniteOrZero(effective.Health / probeLitres),
-                    Intoxication = FiniteOrZero(effective.Intoxication / probeLitres),
-                    Psychedelic = FiniteOrZero(effective.Psychedelic / probeLitres)
-                };
+                    FoodNutritionProperties effective = nutrition[i];
+                    perLitre.AddNutritionMass(new FoodNutritionProperties
+                    {
+                        FoodCategory = EsNutrientPoolSet.NormalizeCategory(effective.FoodCategory),
+                        Satiety = Math.Max(0f, FiniteOrZero(effective.Satiety / probeLitres)),
+                        Health = FiniteOrZero(effective.Health / probeLitres),
+                        Intoxication = FiniteOrZero(effective.Intoxication / probeLitres),
+                        Psychedelic = FiniteOrZero(effective.Psychedelic / probeLitres)
+                    }, 1f);
+                }
+                return perLitre;
             }
             catch
             {
@@ -181,7 +192,7 @@ namespace EternalStew
             }
         }
 
-        private static bool TryGetLiquidCode(ItemStack stack, out AssetLocation liquidCode)
+        internal static bool TryGetLiquidCode(ItemStack stack, out AssetLocation liquidCode)
         {
             liquidCode = null;
             if (stack?.Collectible == null) return false;
@@ -206,6 +217,9 @@ namespace EternalStew
                 || Contains(path, "syrup")
                 || Contains(path, "wineportion")
                 || Contains(path, "juiceportion")
+                || Contains(path, "oilportion")
+                || Contains(path, "foodoil")
+                || Contains(path, "nettleteaportion")
                 || Contains(path, "liquid");
         }
 

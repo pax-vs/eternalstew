@@ -22,6 +22,15 @@ namespace EternalStew
         private const string BowlSatietyTargetKey = "bowl-satiety-target";
         private const string BowlFreshHoursKey = "bowl-fresh-hours";
         private const string BowlRotHoursKey = "bowl-rot-hours";
+        private const string ShowStewAgeInPotInfoKey = "show-stew-age-in-pot-info";
+        private const string AllowPoisonousMushroomsKey = "allow-poisonous-mushrooms";
+        private const string ShowBonusHudKey = "show-bonus-hud";
+        private const string EnableAgeBonusesKey = "enable-age-bonuses";
+        private const string WarmthBonusScaleKey = "warmth-bonus-scale";
+        private const string HungerRateBonusScaleKey = "hunger-rate-bonus-scale";
+        private const string EnableCookedMealMultiplierKey = "enable-cooked-meal-multiplier";
+        private const string BowlSatietyOutputScaleKey = "bowl-satiety-output-scale";
+        private const string EnableBowlNutritionKey = "enable-bowl-nutrition";
 
         private static readonly JsonSerializerOptions WriteOptions = new JsonSerializerOptions
         {
@@ -44,7 +53,29 @@ namespace EternalStew
 
         public float BowlRotHours { get; set; } = 3f;
 
+        public bool ShowStewAgeInPotInfo { get; set; } = true;
+
+        public bool AllowPoisonousMushrooms { get; set; } = false;
+
+        public bool ShowBonusHud { get; set; } = true;
+
+        public bool EnableAgeBonuses { get; set; } = true;
+
+        public float WarmthBonusScale { get; set; } = 1f;
+
+        public float HungerRateBonusScale { get; set; } = 1f;
+
+        public bool EnableCookedMealMultiplier { get; set; } = true;
+
+        public float BowlSatietyOutputScale { get; set; } = 1f;
+
+        public bool EnableBowlNutrition { get; set; } = true;
+
         public static EsConfig Current { get; private set; } = new EsConfig();
+
+        public static float ActiveBowlSatietyOutputScale => Current?.EnableCookedMealMultiplier == false
+            ? Current.BowlSatietyOutputScale
+            : 1f;
 
         public static void Load(ICoreAPI api)
         {
@@ -83,7 +114,9 @@ namespace EternalStew
                 return;
             }
 
-            Current = Clamp(api, packet.ToConfig());
+            EsConfig synced = packet.ToConfig();
+            synced.ShowBonusHud = Current.ShowBonusHud;
+            Current = Clamp(api, synced);
             if (EsDebugFlags.LogDebug)
             {
                 api?.Logger.Notification("[EternalStew] Applied server config sync.");
@@ -103,8 +136,11 @@ namespace EternalStew
             cfg.MaxIngredientItems = ClampInt(api, MaxIngredientItemsKey, cfg.MaxIngredientItems, 8, 256);
             cfg.SimmerDurationMult = ClampFloat(api, SimmerDurationMultKey, cfg.SimmerDurationMult, 0.1f, 5.0f);
             cfg.BowlSatietyTarget = ClampFloat(api, BowlSatietyTargetKey, cfg.BowlSatietyTarget, 50f, 5000f);
+            cfg.BowlSatietyOutputScale = ClampFloat(api, BowlSatietyOutputScaleKey, cfg.BowlSatietyOutputScale, 0.5f, 2f);
             cfg.BowlFreshHours = ClampFloat(api, BowlFreshHoursKey, cfg.BowlFreshHours, 0.1f, 720f);
             cfg.BowlRotHours = ClampFloat(api, BowlRotHoursKey, cfg.BowlRotHours, 0.1f, 720f);
+            cfg.WarmthBonusScale = ClampFloat(api, WarmthBonusScaleKey, cfg.WarmthBonusScale, 0f, 3f);
+            cfg.HungerRateBonusScale = ClampFloat(api, HungerRateBonusScaleKey, cfg.HungerRateBonusScale, 0f, 3f);
             return cfg;
         }
 
@@ -154,7 +190,16 @@ namespace EternalStew
                 [SimmerDurationMultKey] = cfg.SimmerDurationMult,
                 [BowlSatietyTargetKey] = cfg.BowlSatietyTarget,
                 [BowlFreshHoursKey] = cfg.BowlFreshHours,
-                [BowlRotHoursKey] = cfg.BowlRotHours
+                [BowlRotHoursKey] = cfg.BowlRotHours,
+                [ShowStewAgeInPotInfoKey] = cfg.ShowStewAgeInPotInfo,
+                [AllowPoisonousMushroomsKey] = cfg.AllowPoisonousMushrooms,
+                [ShowBonusHudKey] = cfg.ShowBonusHud,
+                [EnableAgeBonusesKey] = cfg.EnableAgeBonuses,
+                [WarmthBonusScaleKey] = cfg.WarmthBonusScale,
+                [HungerRateBonusScaleKey] = cfg.HungerRateBonusScale,
+                [EnableCookedMealMultiplierKey] = cfg.EnableCookedMealMultiplier,
+                [BowlSatietyOutputScaleKey] = cfg.BowlSatietyOutputScale,
+                [EnableBowlNutritionKey] = cfg.EnableBowlNutrition
             };
         }
 
@@ -205,6 +250,20 @@ namespace EternalStew
                     return def;
                 }
 
+                bool ReadBool(string key, bool def)
+                {
+                    if (root.TryGetProperty(key, out var prop)
+                        && (prop.ValueKind == JsonValueKind.True || prop.ValueKind == JsonValueKind.False))
+                    {
+                        return prop.GetBoolean();
+                    }
+                    if (root.TryGetProperty(key, out prop))
+                    {
+                        api?.Logger.Warning("[EternalStew] Config value '{0}' must be true or false. Using default value {1}.", key, def);
+                    }
+                    return def;
+                }
+
                 cfg.SimmerBurnRateMult = ReadFloat(SimmerBurnRateMultKey, cfg.SimmerBurnRateMult);
                 cfg.KeepWarmBurnRateMult = ReadFloat(KeepWarmBurnRateMultKey, cfg.KeepWarmBurnRateMult);
                 cfg.MaxFuelItems = ReadInt(MaxFuelItemsKey, cfg.MaxFuelItems);
@@ -213,6 +272,15 @@ namespace EternalStew
                 cfg.BowlSatietyTarget = ReadFloat(BowlSatietyTargetKey, cfg.BowlSatietyTarget);
                 cfg.BowlFreshHours = ReadFloat(BowlFreshHoursKey, cfg.BowlFreshHours);
                 cfg.BowlRotHours = ReadFloat(BowlRotHoursKey, cfg.BowlRotHours);
+                cfg.ShowStewAgeInPotInfo = ReadBool(ShowStewAgeInPotInfoKey, cfg.ShowStewAgeInPotInfo);
+                cfg.AllowPoisonousMushrooms = ReadBool(AllowPoisonousMushroomsKey, cfg.AllowPoisonousMushrooms);
+                cfg.ShowBonusHud = ReadBool(ShowBonusHudKey, cfg.ShowBonusHud);
+                cfg.EnableAgeBonuses = ReadBool(EnableAgeBonusesKey, cfg.EnableAgeBonuses);
+                cfg.WarmthBonusScale = ReadFloat(WarmthBonusScaleKey, cfg.WarmthBonusScale);
+                cfg.HungerRateBonusScale = ReadFloat(HungerRateBonusScaleKey, cfg.HungerRateBonusScale);
+                cfg.EnableCookedMealMultiplier = ReadBool(EnableCookedMealMultiplierKey, cfg.EnableCookedMealMultiplier);
+                cfg.BowlSatietyOutputScale = ReadFloat(BowlSatietyOutputScaleKey, cfg.BowlSatietyOutputScale);
+                cfg.EnableBowlNutrition = ReadBool(EnableBowlNutritionKey, cfg.EnableBowlNutrition);
 
                 return cfg;
             }
@@ -269,6 +337,11 @@ namespace EternalStew
 
         private static float ClampFloat(ICoreAPI api, string key, float value, float min, float max)
         {
+            if (!float.IsFinite(value))
+            {
+                api?.Logger.Warning("[EternalStew] Config value '{0}' must be finite. Using {1} for this session.", key, min);
+                return min;
+            }
             float clamped = GameMath.Clamp(value, min, max);
             if (Math.Abs(clamped - value) > 0.0001f)
             {

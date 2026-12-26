@@ -232,7 +232,7 @@ namespace EternalStew
             {
                 EsNutrientPool pool = total.Pools[i];
                 if (!IsFiniteNonNegative(pool.Satiety)
-                    || !IsFiniteNonNegative(pool.Health)
+                    || !IsFiniteAllowedHealth(pool.Health)
                     || !IsFiniteNonNegative(pool.Intoxication)
                     || !IsFiniteNonNegative(pool.Psychedelic))
                 {
@@ -282,7 +282,7 @@ namespace EternalStew
                 EsNutrientPool source = current.Pools[i];
                 EsNutrientPool desired = target.Get(source.Category);
                 if (!TryGetReductionFactor(source.Satiety, desired.Satiety, out float satietyFactor)
-                    || !TryGetReductionFactor(source.Health, desired.Health, out float healthFactor)
+                    || !TryGetSignedReductionFactor(source.Health, desired.Health, out float healthFactor)
                     || !TryGetReductionFactor(source.Intoxication, desired.Intoxication, out float intoxicationFactor)
                     || !TryGetReductionFactor(source.Psychedelic, desired.Psychedelic, out float psychedelicFactor))
                 {
@@ -461,6 +461,30 @@ namespace EternalStew
             return true;
         }
 
+        private static bool TryGetSignedReductionFactor(float current, float target, out float factor)
+        {
+            factor = 0f;
+            if (!float.IsFinite(current) || !float.IsFinite(target)) return false;
+
+            float tolerance = NutritionTolerance(current, target);
+            if (Math.Abs(current) <= EsStewData.LiquidEpsilon)
+            {
+                return Math.Abs(target) <= tolerance;
+            }
+
+            if (current > 0f && (target < -tolerance || target > current + tolerance))
+            {
+                return false;
+            }
+            if (current < 0f && (target > tolerance || target < current - tolerance))
+            {
+                return false;
+            }
+
+            factor = Math.Max(0f, Math.Min(1f, target / current));
+            return true;
+        }
+
         private static bool NearlyEqual(float left, float right)
         {
             return float.IsFinite(left)
@@ -478,11 +502,18 @@ namespace EternalStew
             return float.IsFinite(value) && value >= -EsStewData.LiquidEpsilon;
         }
 
+        private static bool IsFiniteAllowedHealth(float value)
+        {
+            return float.IsFinite(value)
+                && (value >= -EsStewData.LiquidEpsilon
+                    || EsConfig.Current?.AllowPoisonousMushrooms == true);
+        }
+
         private static bool IsValidPool(EsNutrientPool pool, bool allowSolidUnits)
         {
             if (pool == null
                 || !IsFiniteNonNegative(pool.Satiety)
-                || !IsFiniteNonNegative(pool.Health)
+                || !IsFiniteAllowedHealth(pool.Health)
                 || !IsFiniteNonNegative(pool.Intoxication)
                 || !IsFiniteNonNegative(pool.Psychedelic)
                 || !float.IsFinite(pool.SolidContentUnits)

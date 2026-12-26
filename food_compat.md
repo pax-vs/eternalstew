@@ -112,3 +112,34 @@ Example:
 }
 ```
 The id can be anything as it's only used as the name for the entry. Codes matches item codes, including wildcards. visualToken chooses which Eternal Stew/vanilla meal texture to use. broadCategory controls the broad food type used by Eternal Stew. If you want to block an item, set "accept": false.
+
+## Liquid rules
+
+Liquid rules use the same fields as solid ingredient rules. Liquids do not use `broadCategory`. Shipped rules are in `assets/eternalstew/config/liquids-visuals-and-acceptance.json`. Local rules belong in `ModConfig/eternalstew_liquid_rules.json`, which Eternal Stew creates on first run. Local rules take priority over shipped rules.
+
+Rules match the contained liquid item. They apply to liquids poured directly into the pot and to liquid components of prepared meals. The liquid must still have valid containable properties and a positive items-per-litre value. `accept: true` allows a liquid even when it contributes no satiety; `accept: false` blocks it. Unmatched liquids retain the existing water and nutrition-based acceptance behavior. Nutrition and cooked-meal multipliers continue to come from the liquid and meal data.
+
+```json
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "my-water",
+      "accept": true,
+      "visualToken": "liquid.water",
+      "codes": ["mymod:waterportion-*"]
+    },
+    {
+      "id": "my-tea",
+      "accept": true,
+      "visualToken": "liquid.tea-broth",
+      "codes": ["mymod:teaportion-*"]
+    },
+    {
+      "id": "reject-unwanted-liquid",
+      "accept": false,
+      "codes": ["mymod:industrialfluidportion"]
+    }
+  ]
+}
+```

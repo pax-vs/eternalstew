@@ -253,9 +253,11 @@ namespace EternalStew
                 "eternalstew:blockinfo-pot-broth",
                 Stew.BaseLiquidLitres.ToString("0.##")));
             EsHydrationCompat.AppendPotHydration(dsc, Stew.TotalHydrationMass);
-            float ageHours = Stew.WarmAgeHours + Stew.CoolingHours;
-            float ageDays = ageHours / 24f;
-            dsc.AppendLine(EsLang.Get("eternalstew:blockinfo-pot-age", ageDays.ToString("0.##")));
+            if (EsConfig.Current?.ShowStewAgeInPotInfo != false)
+            {
+                float ageDays = BlockEternalStewPot.GetStewAgeDays(Api, Stew);
+                dsc.AppendLine(EsLang.Get("eternalstew:blockinfo-pot-age", ageDays.ToString("0.##")));
+            }
             dsc.AppendLine(EsLang.Get(
                 "eternalstew:blockinfo-pot-ingredients-added",
                 PendingIngredientUnits.ToString("0.#")));
@@ -281,13 +283,16 @@ namespace EternalStew
 
         private void AppendStewEstimates(StringBuilder dsc)
         {
+            float mealMultiplier = BlockEternalStewPot.GetBowlBalancedDietMultiplier(Stew, null);
             dsc.AppendLine(EsLang.Get(
                 "eternalstew:blockinfo-pot-total-satiety",
-                Stew.TotalSatietyMass.ToString("0.##")));
+                (Stew.TotalSatietyMass * EsConfig.ActiveBowlSatietyOutputScale * mealMultiplier).ToString("0.##")));
 
             float bowlTarget = Math.Max(1f, EsConfig.Current?.BowlSatietyTarget ?? 600f);
             float serveableSatiety = BlockEternalStewPot.GetCurrentlyServeableSatiety(Stew);
-            float estBowls = serveableSatiety > 0f ? serveableSatiety / bowlTarget : 0f;
+            float estBowls = serveableSatiety > 0f
+                ? serveableSatiety * mealMultiplier / bowlTarget
+                : 0f;
             dsc.AppendLine(EsLang.Get(
                 "eternalstew:blockinfo-pot-bowls-remaining",
                 estBowls.ToString("0.#")));
@@ -312,6 +317,7 @@ namespace EternalStew
         private void AppendAgeBonusInfo(StringBuilder dsc)
         {
             if (dsc == null || Api == null || Stew == null) return;
+            if (EsConfig.Current?.EnableAgeBonuses == false) return;
 
             float ageMonths = BlockEternalStewPot.GetStewAgeMonths(Api, Stew);
             BlockEternalStewPot.ComputeAgeBonuses(ageMonths, out float warmBonus, out float hungerBonus, out int hungerDurationSec);
@@ -332,7 +338,8 @@ namespace EternalStew
                     "eternalstew:effect-age-bonuses",
                     string.Join("; ", parts)));
             }
-            else
+            else if (EsConfig.Current.WarmthBonusScale > 0f
+                && EsConfig.Current.HungerRateBonusScale > 0f)
             {
                 dsc.AppendLine(EsLang.Get(
                     "eternalstew:effect-age-bonuses-none",
@@ -591,7 +598,6 @@ namespace EternalStew
         {
             if (Api == null) return;
             if (tickListenerId >= 0) return;
-            // Run visuals more frequently for steam updates
             tickListenerId = RegisterGameTickListener(OnTick, 250);
         }
 
@@ -987,26 +993,22 @@ namespace EternalStew
 
         private (float scaleXZ, float height, float baseFloor) GetStewSurfaceTransform(float fillRatio)
         {
-            // Fixed footprint to the inner cavity; only translate with fill height
-            const float innerFootprint = 10f;    // inner cavity ~10x10 (walls at 3..13)
-            const float contentsPlaneSize = 11f; // contents shape spans 2.5..13.5
-            float scale = innerFootprint / contentsPlaneSize * 0.96f; // pull in slightly to avoid wall clipping
+            const float innerFootprint = 10f;
+            const float contentsPlaneSize = 11f;
+            float scale = innerFootprint / contentsPlaneSize * 0.96f;
 
-            // heights: keep well below the rim; translate with fill height
             const float baseFloor = -0.02f;
-            float height = GameMath.Lerp(0.05f, 0.26f, fillRatio); // raised slightly to sit closer to broth level
+            float height = GameMath.Lerp(0.05f, 0.26f, fillRatio);
 
             return (scale, height, baseFloor);
         }
 
         private (float scaleXZ, float height, float baseFloor) GetWaterSurfaceTransform(float fillRatio)
         {
-            // Single-cavity footprint: 10x10 target on contents plane of size ~11
             const float footprint = 10.0f;
             const float contentsPlaneSize = 11f;
             float scale = footprint / contentsPlaneSize;
 
-            // Keep within pot; raise base to make low fills visible
             const float baseFloor = 0.02f;
             float height = GameMath.Lerp(0.02f, 0.22f, fillRatio);
             return (scale, height, baseFloor);
@@ -1101,7 +1103,6 @@ namespace EternalStew
             if (mesh == null) return null;
             if (ShouldShowLid())
             {
-                // Hide contents under lid; renderer will draw lid if available
                 if (lidRenderer == null)
                 {
                     return GetLidMesh();
@@ -1120,8 +1121,7 @@ namespace EternalStew
         {
             if (mesh == null) return;
             var (scale, height, baseFloor) = GetStewSurfaceTransform(fillRatio);
-            float scaleY = 1.0f; // keep vertical scale neutral; only translate for height
-            // Slightly reduced XY footprint to avoid clipping while filling most of the cavity
+            float scaleY = 1.0f;
             mesh.Scale(new Vec3f(0.5f, 0f, 0.5f), scale * 3.05f, scaleY, scale * 3.05f);
             mesh.Translate(0f, baseFloor + height, 0f);
         }
@@ -1150,7 +1150,6 @@ namespace EternalStew
             if (shape == null) return null;
             MeshData mesh;
             Vec3f rot = Block?.Shape?.RotateXYZCopy ?? new Vec3f();
-            // Use Collectible overload so #copper textures resolve from the block's texture set
             capi.Tesselator.TesselateShape(Block, shape, out mesh, rot, null, null);
             lidMeshCached = mesh;
             return mesh?.Clone();
@@ -1169,7 +1168,6 @@ namespace EternalStew
                 mesh = capi.TesselatorManager.GetDefaultBlockMesh(first.Block);
             }
 
-            // If no block mesh, fall back to a simple slab
             if (mesh == null)
             {
                 MeshData slab = TryBuildBrothMesh();
@@ -1207,10 +1205,11 @@ namespace EternalStew
             ItemStack stack = Stew?.BrothMixture?.GetDominantSourceStack();
             stack?.ResolveBlockOrItem(capi.World);
             WaterTightContainableProps props = BlockLiquidContainerBase.GetContainableProps(stack);
-            bool usingDefaultTexture = props?.Texture == null || !HasTextureAsset(props.Texture);
+            CompositeTexture selectedTexture = EsBrothVisuals.ResolveSourceTexture(stack);
+            bool usingDefaultTexture = selectedTexture == null || !HasTextureAsset(selectedTexture);
             CompositeTexture texture = usingDefaultTexture
                 ? new CompositeTexture(EsBrothVisuals.DefaultTexture.Clone())
-                : props.Texture.Clone();
+                : selectedTexture;
             int glowLevel = usingDefaultTexture ? 0 : props.GlowLevel;
 
             if (stack == null)
@@ -1268,9 +1267,7 @@ namespace EternalStew
             }
             var (scale, height, baseFloor) = GetWaterSurfaceTransform(fillRatio);
             float translateY = baseFloor + Math.Min(liquidMaxYTranslate, fillRatio * liquidMaxYTranslate);
-            // Use the cavity-based scale directly to avoid multi-block oversizing
             mesh.Scale(new Vec3f(0.5f, 0f, 0.5f), scale, 1f, scale);
-            // Make water opaque to avoid seeing through the pot beneath
             if (mesh.Rgba != null)
             {
                 for (int i = 3; i < mesh.Rgba.Length; i += 4) mesh.Rgba[i] = 255;
@@ -1327,7 +1324,6 @@ namespace EternalStew
 
         internal float GetBurnRateMultiplier()
         {
-            // Configurable absolute burn rates: normal simmer vs kept-warm
             float simmerMult = EsConfig.Current?.SimmerBurnRateMult ?? 0.25f;
             float keepWarmMult = EsConfig.Current?.KeepWarmBurnRateMult ?? 0.125f;
             return IsKeptWarmStage() ? keepWarmMult : simmerMult;

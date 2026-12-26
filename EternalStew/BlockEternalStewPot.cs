@@ -494,11 +494,39 @@ namespace EternalStew
 
                 ItemStack probe = source.Clone();
                 probe.StackSize = 1;
-                FoodNutritionProperties props = BlockMeal.GetIngredientStackNutritionProperties(world, probe, null);
-                if (props == null || props.Health < 0f || (props.Satiety <= 0f && props.Health <= 0f)) continue;
+                FoodNutritionProperties[] nutrition = EsMealMultiplier.GetIngredientNutrition(
+                    world, probe, null);
+                if (nutrition.Length == 0) continue;
+
+                float totalSatiety = 0f;
+                float totalHealth = 0f;
+                bool validNutrition = true;
+                for (int j = 0; j < nutrition.Length; j++)
+                {
+                    FoodNutritionProperties props = nutrition[j];
+                    if (!float.IsFinite(props.Satiety)
+                        || !float.IsFinite(props.Health)
+                        || !float.IsFinite(props.Intoxication)
+                        || !float.IsFinite(props.Psychedelic)
+                        || !EsStewBalance.IsIngredientHealthAllowed(source, props))
+                    {
+                        validNutrition = false;
+                        break;
+                    }
+                    totalSatiety += props.Satiety;
+                    totalHealth += props.Health;
+                }
+                if (!validNutrition
+                    || !float.IsFinite(totalSatiety)
+                    || !float.IsFinite(totalHealth)
+                    || (totalSatiety <= 0f && totalHealth <= 0f)) continue;
 
                 EsNutrientPoolSet contribution = new EsNutrientPoolSet();
-                contribution.Add(props, acceptedUnits);
+                for (int j = 0; j < nutrition.Length; j++)
+                {
+                    contribution.AddNutritionMass(
+                        nutrition[j], acceptedUnits, j == nutrition.Length - 1 ? acceptedUnits : 0f);
+                }
                 data.AddSolidContribution(contribution);
                 if (EsHydrationCompat.Enabled)
                 {
@@ -648,9 +676,13 @@ namespace EternalStew
                 return true;
             }
 
+            float satietyOutputScale = EsConfig.ActiveBowlSatietyOutputScale;
+            bool noNutrition = EsConfig.Current?.EnableBowlNutrition == false;
             ItemStack[] servedArray = BuildNutritionPortionStacks(
                 bowlNutrition,
-                payload.TotalHydrationMass);
+                payload.TotalHydrationMass,
+                satietyOutputScale,
+                noNutrition);
             if (servedArray == null || servedArray.Length == 0)
             {
                 api.World.Logger.Error("[EternalStew] Could not create nutrition portions for starter broth.");
@@ -703,11 +735,15 @@ namespace EternalStew
                     evaluatedSatiety += evaluated[i]?.Satiety ?? 0f;
                 }
             }
-            if (Math.Abs(evaluatedSatiety - bowlNutrition.TotalSatiety) > 0.1f)
+            float expectedSatiety = GetExpectedEvaluatedSatiety(
+                bowlNutrition,
+                satietyOutputScale,
+                noNutrition);
+            if (Math.Abs(evaluatedSatiety - expectedSatiety) > 0.1f)
             {
                 api.World.Logger.Error(
                     "[EternalStew] Refusing starter bowl with mismatched nutrition. allocated={0:0.###}, evaluated={1:0.###}",
-                    bowlNutrition.TotalSatiety,
+                    expectedSatiety,
                     evaluatedSatiety);
                 return true;
             }
@@ -799,6 +835,14 @@ namespace EternalStew
             EsNutrientPoolSet existingBowlNutrition = refillingPartialBowl
                 ? ReadRemainingBowlNutrition(bowlStack)
                 : new EsNutrientPoolSet();
+            float satietyOutputScale = existingQuantity > EsStewData.LiquidEpsilon
+                && bowlStack.Collectible is IBlockMealContainer existingMealContainer
+                    ? ReadBowlSatietyOutputScale(existingMealContainer.GetNonEmptyContents(api.World, bowlStack))
+                    : EsConfig.ActiveBowlSatietyOutputScale;
+            bool noNutrition = existingQuantity > EsStewData.LiquidEpsilon
+                && bowlStack.Collectible is IBlockMealContainer existingNutritionContainer
+                    ? ReadBowlNoNutrition(existingNutritionContainer.GetNonEmptyContents(api.World, bowlStack))
+                    : EsConfig.Current?.EnableBowlNutrition == false;
             float bowlTarget = Math.Max(1f, EsConfig.Current?.BowlSatietyTarget ?? 600f);
             EsNutrientPoolSet bowlNutrition = existingBowlNutrition.Clone();
             EsNutrientPoolSet totalSolidAllocation = new EsNutrientPoolSet();
@@ -836,7 +880,9 @@ namespace EternalStew
             while (bowlCapacity - outputQuantity > EsStewData.LiquidEpsilon)
             {
                 float servingIncrement = Math.Min(1f, bowlCapacity - outputQuantity);
-                float desiredTotalSatiety = bowlTarget * (outputQuantity + servingIncrement);
+                float mealMultiplier = GetBowlBalancedDietMultiplier(previewData, bowlNutrition, noNutrition);
+                float desiredTotalSatiety = bowlTarget * (outputQuantity + servingIncrement)
+                    / mealMultiplier;
                 float satietyNeeded = Math.Max(0f, desiredTotalSatiety - bowlNutrition.TotalSatiety);
                 if (satietyNeeded <= EsStewData.LiquidEpsilon)
                 {
@@ -901,7 +947,9 @@ namespace EternalStew
                         "eternalstew:notification-serving-more-broth-required",
                         minimumBrothRequired.ToString("0.##"));
                 }
-                else if (bowlNutrition.TotalSatiety >= bowlTarget * bowlCapacity - EsStewData.LiquidEpsilon)
+                else if (bowlNutrition.TotalSatiety >= bowlTarget * bowlCapacity
+                    / GetBowlBalancedDietMultiplier(previewData, bowlNutrition, noNutrition)
+                    - EsStewData.LiquidEpsilon)
                 {
                     NotifyPlayer(player, "eternalstew:notification-bowl-full");
                 }
@@ -926,7 +974,9 @@ namespace EternalStew
                 : fallbackTotalHydration * inverseQuantity;
             ItemStack[] servedArray = BuildNutritionPortionStacks(
                 perServingNutrition,
-                perServingHydration);
+                perServingHydration,
+                satietyOutputScale,
+                noNutrition);
             if (servedArray == null || servedArray.Length == 0)
             {
                 api.World.Logger.Error("[EternalStew] Could not create internal nutrition portions for a served bowl.");
@@ -998,11 +1048,15 @@ namespace EternalStew
                 }
             }
 
-            if (Math.Abs(bowlSatVanilla - perServingNutrition.TotalSatiety) > 0.1f)
+            float expectedBowlSatiety = GetExpectedEvaluatedSatiety(
+                perServingNutrition,
+                satietyOutputScale,
+                noNutrition);
+            if (Math.Abs(bowlSatVanilla - expectedBowlSatiety) > 0.1f)
             {
                 api.World.Logger.Error(
                     "[EternalStew] Refusing bowl with mismatched nutrition. allocated={0:0.###}, vanilla={1:0.###}",
-                    perServingNutrition.TotalSatiety,
+                    expectedBowlSatiety,
                     bowlSatVanilla);
                 return false;
             }
@@ -1189,10 +1243,16 @@ namespace EternalStew
 
                 ItemStack probe = content.Clone();
                 probe.StackSize = 1;
-                FoodNutritionProperties props = BlockMeal.GetIngredientStackNutritionProperties(api.World, probe, null);
-                if (props != null)
+                FoodNutritionProperties[] nutrition = EsMealMultiplier.GetIngredientNutrition(
+                    api.World, probe, null);
+                for (int j = 0; j < nutrition.Length; j++)
                 {
-                    result.Add(props, Math.Max(0f, content.StackSize * quantity));
+                    result.AddNutritionMass(
+                        nutrition[j],
+                        Math.Max(0f, content.StackSize * quantity),
+                        j == nutrition.Length - 1
+                            ? Math.Max(0f, content.StackSize * quantity)
+                            : 0f);
                 }
             }
             return result;
@@ -1219,22 +1279,105 @@ namespace EternalStew
             }
         }
 
-        private ItemStack[] BuildNutritionPortionStacks(EsNutrientPoolSet nutrition, float hydrationMass = 0f)
+        private ItemStack[] BuildNutritionPortionStacks(
+            EsNutrientPoolSet nutrition,
+            float hydrationMass,
+            float satietyOutputScale,
+            bool noNutrition)
         {
             if (nutrition == null) return Array.Empty<ItemStack>();
             List<ItemStack> stacks = new List<ItemStack>();
+            float balancedDietMultiplier = EsConfig.Current?.EnableCookedMealMultiplier == false
+                ? EsMealMultiplier.GetBalancedDietMultiplier(nutrition, noNutrition)
+                : 1f;
             for (int i = 0; i < nutrition.Pools.Length; i++)
             {
                 EsNutrientPool pool = nutrition.Pools[i];
                 if (!pool.HasNutrition) continue;
                 ItemStack stack = ItemEternalStewNutritionPortion.Create(api.World, pool);
-                if (stack != null) stacks.Add(stack);
+                if (stack != null)
+                {
+                    ItemEternalStewNutritionPortion.SetBalancedDietMultiplier(
+                        stack,
+                        balancedDietMultiplier);
+                    ItemEternalStewNutritionPortion.SetSatietyOutputScale(stack, satietyOutputScale);
+                    ItemEternalStewNutritionPortion.SetNoNutrition(stack, noNutrition);
+                    stacks.Add(stack);
+                }
             }
             if (stacks.Count > 0 && Math.Abs(hydrationMass) > EsStewData.LiquidEpsilon)
             {
                 ItemEternalStewNutritionPortion.SetHydration(stacks[0], hydrationMass);
             }
             return stacks.ToArray();
+        }
+
+        private static float GetExpectedEvaluatedSatiety(
+            EsNutrientPoolSet nutrition,
+            float outputScale,
+            bool noNutrition)
+        {
+            float balancedDietMultiplier = EsConfig.Current?.EnableCookedMealMultiplier == false
+                ? 1f
+                : EsMealMultiplier.GetBalancedDietMultiplier(nutrition, noNutrition);
+            return (nutrition?.TotalSatiety ?? 0f) * outputScale * balancedDietMultiplier;
+        }
+
+        private static float ReadBowlSatietyOutputScale(ItemStack[] contents)
+        {
+            if (contents != null)
+            {
+                for (int i = 0; i < contents.Length; i++)
+                {
+                    if (ItemEternalStewNutritionPortion.TryGetSatietyOutputScale(contents[i], out float scale))
+                    {
+                        return scale;
+                    }
+                }
+            }
+
+            return 1f;
+        }
+
+        private static bool ReadBowlNoNutrition(ItemStack[] contents)
+        {
+            if (contents != null)
+            {
+                for (int i = 0; i < contents.Length; i++)
+                {
+                    if (ItemEternalStewNutritionPortion.TryReadExact(contents[i], out _))
+                    {
+                        return ItemEternalStewNutritionPortion.IsNoNutrition(contents[i]);
+                    }
+                }
+            }
+
+            return EsConfig.Current?.EnableBowlNutrition == false;
+        }
+
+        internal static float GetBowlBalancedDietMultiplier(
+            EsStewData data,
+            EsNutrientPoolSet existingBowlNutrition,
+            bool? noNutrition = null)
+        {
+            if (EsConfig.Current?.EnableCookedMealMultiplier == false) return 1f;
+
+            EsNutrientPoolSet available = new EsNutrientPoolSet();
+            void AddPools(EsNutrientPoolSet source)
+            {
+                if (source == null) return;
+                for (int i = 0; i < source.Pools.Length; i++)
+                {
+                    available.Add(source.Pools[i]);
+                }
+            }
+
+            AddPools(existingBowlNutrition);
+            AddPools(data?.NutrientPools);
+            AddPools(data?.BrothMixture?.TotalNutrition);
+            return EsMealMultiplier.GetBalancedDietMultiplier(
+                available,
+                noNutrition ?? EsConfig.Current?.EnableBowlNutrition == false);
         }
 
         private IAttribute FindOldestPerishTransition(ItemStack bowlStack)
@@ -1337,12 +1480,12 @@ namespace EternalStew
 
             if (string.IsNullOrWhiteSpace(color))
             {
-                color = "blue";
+                color = "earthyorange";
             }
 
             Block mealBlock = api?.World?.GetBlock(new AssetLocation("eternalstew", $"bowl-{color}-meal"));
             return mealBlock
-                ?? api?.World?.GetBlock(new AssetLocation("eternalstew", "bowl-blue-meal"));
+                ?? api?.World?.GetBlock(new AssetLocation("eternalstew", "bowl-earthyorange-meal"));
         }
 
         private EsBowlContainerData ResolveBowlContainerData(ItemStack bowlStack)
@@ -1487,7 +1630,7 @@ namespace EternalStew
                     : providerLiquid;
 
                 data.BrothMixture ??= new EsBrothMixture();
-                data.BrothMixture.Add(drained, addedLitres, resolved.NutritionPerLitre);
+                data.BrothMixture.AddCategoryNutrition(drained, addedLitres, resolved.NutritionPerLitre);
                 if (EsHydrationCompat.Enabled)
                 {
                     data.AddHydrationContribution(
@@ -1838,6 +1981,7 @@ namespace EternalStew
                     bowlStack,
                     quantity,
                     player?.Entity as EntityAgent,
+                    ReadBowlSatietyOutputScale(contents),
                     out EsNutrientPoolSet evaluatedNutrition,
                     out string nutritionReason))
                 {
@@ -2006,6 +2150,7 @@ namespace EternalStew
             ItemStack bowlStack,
             float quantity,
             EntityAgent eater,
+            float satietyOutputScale,
             out EsNutrientPoolSet nutrition,
             out string reasonCode)
         {
@@ -2030,10 +2175,65 @@ namespace EternalStew
                 return false;
             }
 
+            float storedBalancedDietMultiplier = 1f;
+            EnumFoodCategory[] exactCategories;
+            bool noNutrition = false;
+            try
+            {
+                ItemStack[] contents = blockMeal.GetNonEmptyContents(api.World, bowlStack)
+                    ?? Array.Empty<ItemStack>();
+                exactCategories = new EnumFoodCategory[contents.Length];
+                bool foundPortion = false;
+                for (int i = 0; i < contents.Length; i++)
+                {
+                    if (!ItemEternalStewNutritionPortion.TryReadExact(contents[i], out EsNutrientPool exact))
+                    {
+                        return false;
+                    }
+                    exactCategories[i] = exact.Category;
+                    bool portionNoNutrition = ItemEternalStewNutritionPortion.IsNoNutrition(contents[i]);
+                    if (foundPortion && portionNoNutrition != noNutrition)
+                    {
+                        return false;
+                    }
+                    noNutrition = portionNoNutrition;
+                    float multiplier = ItemEternalStewNutritionPortion.GetStoredBalancedDietMultiplier(
+                        contents[i]);
+                    if (foundPortion && Math.Abs(multiplier - storedBalancedDietMultiplier) > 0.0001f)
+                    {
+                        return false;
+                    }
+                    storedBalancedDietMultiplier = multiplier;
+                    foundPortion = true;
+                }
+                if (!foundPortion) return false;
+                if (noNutrition && properties.Length != exactCategories.Length) return false;
+            }
+            catch
+            {
+                return false;
+            }
+
+            float currentBalancedDietMultiplier = EsMealMultiplier.GetBalancedDietMultiplier(properties);
+            float satietyNormalization = storedBalancedDietMultiplier
+                / currentBalancedDietMultiplier / satietyOutputScale;
+            if (!float.IsFinite(satietyNormalization) || satietyNormalization <= 0f)
+            {
+                return false;
+            }
+
             for (int i = 0; i < properties.Length; i++)
             {
                 FoodNutritionProperties props = properties[i];
-                if (props == null) continue;
+                if (props == null)
+                {
+                    if (noNutrition) return false;
+                    continue;
+                }
+                if (noNutrition && props.FoodCategory != EnumFoodCategory.NoNutrition)
+                {
+                    return false;
+                }
                 if (!float.IsFinite(props.Satiety)
                     || !float.IsFinite(props.Health)
                     || !float.IsFinite(props.Intoxication)
@@ -2041,12 +2241,27 @@ namespace EternalStew
                 {
                     return false;
                 }
-                if (props.Health < -EsStewData.LiquidEpsilon)
+                if (props.Health < -EsStewData.LiquidEpsilon
+                    && EsConfig.Current?.AllowPoisonousMushrooms != true)
                 {
                     reasonCode = "harmful";
                     return false;
                 }
-                nutrition.AddNutritionMass(props, quantity);
+                if (noNutrition)
+                {
+                    FoodNutritionProperties exactCategoryProps = props.Clone();
+                    exactCategoryProps.FoodCategory = exactCategories[i];
+                    nutrition.AddNutritionMass(exactCategoryProps, quantity);
+                }
+                else
+                {
+                    nutrition.AddNutritionMass(props, quantity);
+                }
+            }
+
+            for (int i = 0; i < nutrition.Pools.Length; i++)
+            {
+                nutrition.Pools[i].Satiety *= satietyNormalization;
             }
 
             reasonCode = "ok";
@@ -2263,7 +2478,7 @@ namespace EternalStew
                 : providerLiquid;
 
             data.BrothMixture ??= new EsBrothMixture();
-            data.BrothMixture.Add(drained, addedLitres, resolved.NutritionPerLitre);
+            data.BrothMixture.AddCategoryNutrition(drained, addedLitres, resolved.NutritionPerLitre);
             if (EsHydrationCompat.Enabled)
             {
                 data.AddHydrationContribution(
@@ -2496,6 +2711,16 @@ namespace EternalStew
             return ageHours / hoursPerMonth;
         }
 
+        internal static float GetStewAgeDays(ICoreAPI api, EsStewData data)
+        {
+            if (data == null) return 0f;
+            float hoursPerDay = Math.Max(0f, api?.World?.Calendar?.HoursPerDay ?? 24f);
+            if (hoursPerDay <= 0f) return 0f;
+
+            float ageHours = Math.Max(0f, data.WarmAgeHours + data.CoolingHours);
+            return ageHours / hoursPerDay;
+        }
+
         private static float GetHoursPerMonth(ICoreAPI api)
         {
             if (api?.World?.Calendar == null) return 0f;
@@ -2513,16 +2738,21 @@ namespace EternalStew
             hungerRateBonus = 0f;
             hungerRateDurationSec = 0;
 
+            EsConfig config = EsConfig.Current;
+            if (config?.EnableAgeBonuses == false) return;
+
             if (ageMonths >= WarmBonusAgeMonths)
             {
                 warmBonusC = WarmBonusBaseC + (ageMonths - WarmBonusAgeMonths) * WarmBonusPerMonthC;
                 warmBonusC = GameMath.Clamp(warmBonusC, 0f, WarmBonusCapC);
+                warmBonusC *= config?.WarmthBonusScale ?? 1f;
             }
 
             if (ageMonths >= HungerRateBonusAgeMonths)
             {
                 hungerRateBonus = HungerRateBonusBase + (ageMonths - HungerRateBonusAgeMonths) * HungerRateBonusPerMonth;
                 hungerRateBonus = GameMath.Clamp(hungerRateBonus, HungerRateBonusCap, 0f);
+                hungerRateBonus *= config?.HungerRateBonusScale ?? 1f;
                 float extraMonths = ageMonths - HungerRateBonusAgeMonths;
                 int scaledDuration = HungerRateBonusDurationBaseSec + (int)Math.Round(extraMonths * HungerRateBonusDurationPerMonthSec);
                 hungerRateDurationSec = Math.Min(HungerRateBonusDurationCapSec, Math.Max(HungerRateBonusDurationBaseSec, scaledDuration));
